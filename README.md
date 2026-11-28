@@ -1,6 +1,6 @@
-# 🌾 AgriHub — Agriculture Supply Chain Management System
+# 🌾 Agrihub — Agriculture Supply Chain Management System
 
-AgriHub is a web-based Agriculture Supply Chain Management System (SCMS) designed to manage and monitor agricultural activities from farmer registration to final product delivery.
+Agrihub is a web-based Agriculture Supply Chain Management System (SCMS) designed to manage and monitor agricultural activities from farmer registration to final product delivery.
 
 The system connects farmers, crops, harvest batches, quality control, inventory, market orders, transportation, equipment bookings, consultations, demand forecasting, price trends, notifications, and IoT-based vehicle monitoring in one platform.
 
@@ -183,7 +183,7 @@ $password = "";
 Open:
 
 ```text
-http://localhost/AgriHub/
+http://localhost/Agrihub/
 ```
 
 Register a user account and log in to access the system.
