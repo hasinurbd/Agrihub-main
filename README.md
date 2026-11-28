@@ -278,10 +278,5 @@ It was developed as an academic/software-development project and can be extended
 - Advanced demand forecasting models
 - Cloud deployment
 
-## 👨‍💻 Author
-
-Developed by **Nurjahan Hoque Nupur *
-
----
 
 ⭐ If you find this project useful, consider starring the repository.
