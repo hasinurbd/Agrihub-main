@@ -1,173 +1,85 @@
-# 🌾 Agrihub — Agriculture Supply Chain Management System
+# 🌾 AgriHub — Agriculture Supply Chain Management System
 
-Agrihub is a web-based Agriculture Supply Chain Management System (SCMS) designed to manage and monitor agricultural activities from farmer registration to final product delivery.
-
-The system connects farmers, crops, harvest batches, quality control, inventory, market orders, transportation, equipment bookings, consultations, demand forecasting, price trends, notifications, and IoT-based vehicle monitoring in one platform.
+AgriHub is a web-based **Agriculture Supply Chain Management System (SCMS)** that manages agricultural activities from farmer registration to product delivery. It brings together farmers, crops, harvest batches, quality control, inventory, orders, transportation, equipment bookings, consultations, forecasting, price trends, notifications, and simulated IoT vehicle monitoring.
 
 ## 🚀 Core Workflow
 
-```text
-Farmer
-   ↓
-Crop
-   ↓
-Harvest Batch
-   ↓
-Quality Check
-   ↓
-Inventory
-   ↓
-Market Order
-   ↓
-Vehicle & Delivery
-```
+**Farmer → Crop → Harvest Batch → Quality Check → Inventory → Market Order → Vehicle & Delivery**
 
 ## ✨ Features
 
-- Secure user registration and login
-- Admin dashboard with database-driven statistics
-- Dynamic crop production and market price charts
-- Farmer management
-- Crop management
-- Harvest batch tracking
-- Quality inspection and approval
+- Secure user registration, login, password hashing, and password changes
+- Dashboard with database-driven statistics and dynamic crop and price charts
+- Farmer and crop management
+- Harvest batch tracking and quality inspections
 - Inventory and stock management
-- Market order management
-- Vehicle management
-- Delivery tracking
-- Super shop order management
-- Demand forecasting
-- Agricultural equipment booking
-- Farmer consultation management
-- IoT and telematics monitoring
-- Historical crop price trends
-- Notification system
-- User profile management
-- Secure password hashing and password change
+- Market and super shop order management
+- Vehicle management and delivery tracking
+- Demand forecasting and historical price trends
+- Agricultural equipment bookings and farmer consultations
+- Simulated IoT and telematics monitoring
+- Notifications and user profile management
 - Responsive admin interface
 
 ## 🧩 Main Modules
 
-### Farmers & Crops
-Manage farmer profiles, agricultural land, crop information, planting dates, expected harvest dates, and crop status.
+| Module | Description |
+| --- | --- |
+| Farmers & Crops | Manage farmer profiles, land, crop information, planting dates, expected harvest dates, and status. |
+| Harvest Batches | Track harvested quantities, dates, locations, quality-control status, and inventory status. |
+| Quality Control | Record inspectors, grades, moisture levels, and approval or rejection results. |
+| Inventory | Manage warehouse locations, available and reserved stock, thresholds, and stock status. |
+| Market Orders | Create buyer orders from available inventory and reserve stock. |
+| Vehicles & Deliveries | Manage vehicles, assign orders, and track deliveries. |
+| Super Shop Orders | Manage packaged-product orders for retail customers. |
+| Demand Forecasting | Display predicted crop demand, confidence levels, and regional information. |
+| Equipment Booking | Manage agricultural equipment bookings. |
+| Consultations | Schedule and manage consultations with agricultural experts. |
+| IoT & Telematics | Display simulated vehicle speed, temperature, humidity, engine status, location, and event logs. |
+| Price Trends | Visualize historical commodity prices. |
+| Notifications | Display notifications and track read/unread status. |
 
-### Harvest Batches
-Create and track harvested crop batches including quantity, harvest date, location, quality-control status, and inventory status.
+## 🛠️ Technology Stack
 
-### Quality Control
-Inspect harvest batches, record inspector information, grade, moisture level, and approval/rejection results.
+- **Backend:** PHP, PDO
+- **Database:** MySQL
+- **Frontend:** HTML5, CSS3, JavaScript, SVG charts
+- **Local server:** Apache via XAMPP
 
-### Inventory
-Manage approved agricultural stock, warehouse locations, available quantity, reserved quantity, stock thresholds, and stock status.
+## ⚙️ Local Installation (Windows / XAMPP)
 
-### Market Orders
-Create buyer orders from available inventory and reserve stock automatically.
+### 1. Install and start XAMPP
 
-### Vehicles & Deliveries
-Manage delivery vehicles and assign orders to vehicles for transportation and delivery tracking.
+Install [XAMPP](https://www.apachefriends.org/) and start **Apache** and **MySQL** from the XAMPP Control Panel.
 
-### Super Shop Orders
-Manage packaged agricultural product orders for retail and super-shop customers.
+### 2. Clone the repository
 
-### Demand Forecasting
-Display crop demand forecasts, predicted demand, confidence levels, and regional information.
-
-### Equipment Booking
-Manage agricultural equipment bookings for farmers.
-
-### Consultations
-Schedule and manage consultations between farmers and agricultural experts.
-
-### IoT & Telematics
-Display simulated vehicle telemetry including speed, temperature, humidity, engine status, location, and event logs.
-
-### Price Trends
-Track historical agricultural commodity prices and visualize market price changes.
-
-### Notifications
-Display system notifications and maintain read/unread status.
-
-## 🛠️ Technologies Used
-
-- PHP
-- MySQL
-- PDO
-- HTML5
-- CSS3
-- JavaScript
-- SVG Charts
-- XAMPP / Apache
-
-## 🗄️ Database
-
-The project uses a relational MySQL database named:
-
-```text
-agrihub
-```
-
-The repository includes:
-
-```text
-database.sql
-```
-
-This file contains the database schema and sample data required to initialize the project.
-
-## ⚙️ Installation
-
-### 1. Clone the repository
+Open a terminal in `C:\xampp\htdocs` and run:
 
 ```bash
-git clone YOUR_REPOSITORY_URL
+git clone https://github.com/hasinurbd/Agrihub-main.git Agrihub
 ```
 
-Move the project into your XAMPP `htdocs` directory if necessary.
+Alternatively, download the repository ZIP, extract it, and rename the extracted folder to `Agrihub`.
 
-Example:
+Your project directory should be:
 
 ```text
-C:\xampp\htdocs\AgriHub
+C:\xampp\htdocs\Agrihub
 ```
 
-### 2. Start XAMPP
+### 3. Import the database
 
-Start:
+1. Open [phpMyAdmin](http://localhost/phpmyadmin/).
+2. Select the **Import** tab.
+3. Choose `C:\xampp\htdocs\Agrihub\database.sql`.
+4. Click **Import** (or **Go**).
 
-- Apache
-- MySQL
+The SQL script initializes the `agrihub` database with its schema and sample data.
 
-### 3. Create the database
+### 4. Configure the database connection
 
-Open phpMyAdmin and import:
-
-```text
-database.sql
-```
-
-The script creates the `agrihub` database and required tables.
-
-### 4. Configure database connection
-
-Inside:
-
-```text
-config/
-```
-
-copy:
-
-```text
-db.example.php
-```
-
-and rename the copy to:
-
-```text
-db.php
-```
-
-Then configure your local MySQL credentials:
+In the `config` folder, copy `db.example.php` to `db.php`. Keep the existing PHP connection logic and set the local credentials to:
 
 ```php
 $host = "localhost";
@@ -176,48 +88,55 @@ $username = "root";
 $password = "";
 ```
 
-`config/db.php` is intentionally excluded from Git tracking so private database credentials are not committed.
+> These are typical local XAMPP settings. If your MySQL credentials differ, use your actual values. `config/db.php` is excluded from Git tracking to protect local credentials.
 
 ### 5. Open the application
 
-Open:
+Visit **http://localhost/Agrihub/**, register an account, and log in.
 
-```text
-http://localhost/Agrihub/
-```
+### Troubleshooting
 
-Register a user account and log in to access the system.
+- **Page not found:** Confirm the folder is named `Agrihub` inside `htdocs` and Apache is running.
+- **Database connection error:** Confirm MySQL is running, the SQL import succeeded, and `config/db.php` has the correct credentials.
+- **Port conflict:** Check the Apache and MySQL ports in XAMPP and adjust the local URL if Apache is configured to use a non-default port.
 
-## 🔐 Security
+## 🗄️ Database and Relationships
 
-The project includes several security and data-integrity practices:
+The application uses a relational MySQL database named **`agrihub`**. The repository includes `database.sql` with schema and sample data.
 
-- PHP password hashing
-- Password verification
+Key relationships include:
+
+- Farmer → Crops → Harvest Batches
+- Harvest Batch → Quality Check
+- Harvest Batch → Inventory → Market Orders → Delivery
+- Vehicle → Delivery
+- Vehicle → IoT Device
+
+Foreign-key and check constraints help maintain data integrity.
+
+## 🔐 Security and Data Integrity
+
+The project includes:
+
+- PHP password hashing and verification
 - PDO prepared statements
 - Session-based authentication
 - Input validation
-- Relational foreign-key constraints
-- Database check constraints
+- Foreign-key and database check constraints
 - Restricted deletion of referenced records
-- Local database credentials excluded from Git
+- Local database credentials excluded from version control
+
+> **Production note:** Review security and configuration before public deployment. Role-based access control and CSRF protection are listed as future improvements, not implemented features.
 
 ## 📁 Project Structure
 
 ```text
-AgriHub/
-│
+Agrihub/
 ├── assets/
-│   ├── css/
-│   └── js/
-│
 ├── auth/
-│
 ├── config/
 │   └── db.example.php
-│
 ├── includes/
-│
 ├── dashboard.php
 ├── farmers.php
 ├── crops.php
@@ -240,43 +159,22 @@ AgriHub/
 └── README.md
 ```
 
-## 📊 Data Relationships
-
-AgriHub uses relational database relationships to maintain supply-chain traceability.
-
-Examples:
-
-```text
-Farmer → Crops
-Crop → Harvest Batches
-Harvest Batch → Quality Check
-Harvest Batch → Inventory
-Inventory → Market Orders
-Market Order → Delivery
-Vehicle → Delivery
-Vehicle → IoT Device
-```
-
-Foreign-key constraints are used to help maintain data integrity between related records.
-
 ## 🎯 Project Purpose
 
-The goal of AgriHub is to demonstrate how a centralized information system can improve visibility and management across an agricultural supply chain.
-
-It was developed as an academic/software-development project and can be extended with additional production-level features in the future.
+AgriHub demonstrates how a centralized information system can improve visibility and management across an agricultural supply chain. It was developed as an academic/software-development project and can be extended for production use.
 
 ## 🔮 Possible Future Improvements
 
-- Role-based access control
-- CSRF protection
+- Role-based access control and CSRF protection
 - Automatic event-based notifications
 - REST API
 - Advanced analytics and reporting
 - Equipment master inventory
-- Soft delete / archive functionality
+- Soft delete and archive functionality
 - Real IoT device integration
 - Advanced demand forecasting models
 - Cloud deployment
 
+---
 
-⭐ If you find this project useful, consider starring the repository.
+⭐ If you find AgriHub useful, consider starring the [repository](https://github.com/hasinurbd/Agrihub-main).
