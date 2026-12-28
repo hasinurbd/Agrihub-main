@@ -4,13 +4,11 @@ require_once __DIR__ . '/includes/auth_check.php';
 require_once __DIR__ . '/includes/helpers.php';
 require_once __DIR__ . '/includes/dashboard_data.php';
 require_once __DIR__ . '/includes/icons.php';
-require_once __DIR__ . '/includes/map_box.php';
 
 $s = getDashboardStats();
 
 $pageTitle = 'Dashboard';
 $pageSubtitle = 'Overview for ' . date('F Y');
-$pageHasMap = true;
 
 require_once __DIR__ . '/includes/header.php';
 ?>
@@ -35,18 +33,18 @@ require_once __DIR__ . '/includes/header.php';
     </a>
 </div>
 
-<!-- Live map, with what needs attention beside it -->
-<div class="ops">
-    <?= mapBox(['class' => 'ops-map', 'ops' => true]) ?>
-    <section class="ops-side">
-        <h2>Needs attention</h2>
+<div class="dash-row">
+
+    <!-- What needs attention -->
+    <section class="card dash-card dash-wide">
+        <div class="card-header"><h3>Needs attention</h3></div>
         <?php if (empty($s['attention'])): ?>
             <div class="dash-clear">
                 <span class="dash-clear-icon"><?= icon('check-badge', 22) ?></span>
                 <span>Everything is running smoothly.</span>
             </div>
         <?php else: ?>
-            <ul class="dash-list">
+            <ul class="dash-list dash-attention">
                 <?php foreach ($s['attention'] as $item): ?>
                     <li>
                         <span class="dash-list-icon"><?= icon($item['icon'], 18) ?></span>
@@ -57,9 +55,6 @@ require_once __DIR__ . '/includes/header.php';
             </ul>
         <?php endif; ?>
     </section>
-</div>
-
-<div class="dash-row">
 
     <!-- Recent orders -->
     <section class="card dash-card">

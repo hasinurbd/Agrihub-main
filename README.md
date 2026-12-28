@@ -121,7 +121,7 @@ Foreign-key and check constraints help maintain data integrity.
 
 ## 🗺️ 3D Map
 
-The home, login, register, dashboard and IoT pages show a 3D map of Bangladesh built from the database.
+The home and IoT pages show a 3D map of Bangladesh built from the database.
 
 - `includes/map_box.php` collects the records and prints the map. Vehicles, orders and temperatures are only on pages that need a login.
 - `assets/map/agri-map.js` draws the map. It works without internet, and shows a flat map if the browser has no WebGL.

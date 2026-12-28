@@ -450,3 +450,8 @@ function escapeToastText(value) {
     return element.innerHTML;
 
 }
+/* Black or white theme, shared with the public pages */
+document.getElementById("themeToggle")?.addEventListener("click", function () {
+    const dark = document.body.classList.toggle("theme-dark");
+    localStorage.setItem("agrihub_theme", dark ? "dark" : "light");
+});

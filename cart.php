@@ -108,8 +108,8 @@ require __DIR__ . '/includes/site_header.php';
             <p class="checkout-total"><span><?= t('Total') ?></span><strong><?= money($total) ?></strong></p>
             <?php if (!$user): ?>
                 <p><?= t('Log in to place your order. Your cart will still be here.') ?></p>
-                <a href="auth/login.php?next=cart" class="btn btn-main btn-big"><?= t('Log in to order') ?></a>
-                <a href="auth/register.php?next=cart" class="btn btn-line btn-big"><?= t('Create an account') ?></a>
+                <a href="?login=1" class="btn btn-main btn-big" data-login-view="login"><?= t('Log in to order') ?></a>
+                <a href="?register=1" class="btn btn-line btn-big" data-login-view="register"><?= t('Create an account') ?></a>
             <?php else: ?>
                 <form method="POST" action="cart.php">
                     <input type="hidden" name="action" value="order">

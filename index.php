@@ -33,11 +33,11 @@ for ($turn = 0; $byCategory && $turn < max(array_map('count', $byCategory)); $tu
 $storeCount = count(getAllColdStores());
 $districtCount = count(array_unique(array_filter(array_column($products, 'district_id'))));
 ?>
-<script src="assets/map/agri-map.js?v=3" defer></script>
+<script src="assets/map/agri-map.js?v=4" defer></script>
 
 <main id="content">
 <section class="hero">
-    <?= str_replace(' data-agri-map', ' data-agri-map data-shop', mapBox(['class' => 'hero-map'])) ?>
+    <?= str_replace(' data-agri-map', ' data-agri-map data-shop data-fixed', mapBox(['class' => 'hero-map'])) ?>
     <div class="wrap hero-row">
         <div class="hero-text">
             <h1><?= t('Follow every harvest from field to market') ?></h1>
@@ -110,7 +110,7 @@ $districtCount = count(array_unique(array_filter(array_column($products, 'distri
     <div class="wrap features">
         <h2><?= t('What your team can do') ?></h2>
         <div class="feature">
-            <img src="assets/photos/join-farmer-640.webp" alt="" loading="lazy" width="640" height="420">
+            <img src="assets/photos/join-farmer-640.webp" alt="" width="640" height="420">
             <h3><?= t('At the farm') ?></h3>
             <ul>
                 <li><?= t('Keep farmer profiles, land and crop calendars') ?></li>
@@ -119,7 +119,7 @@ $districtCount = count(array_unique(array_filter(array_column($products, 'distri
             </ul>
         </div>
         <div class="feature">
-            <img src="assets/photos/start-drive-640.webp" alt="" loading="lazy" width="640" height="420">
+            <img src="assets/photos/start-drive-640.webp" alt="" width="640" height="420">
             <h3><?= t('In the store') ?></h3>
             <ul>
                 <li><?= t('See available and reserved stock at a glance') ?></li>
@@ -128,7 +128,7 @@ $districtCount = count(array_unique(array_filter(array_column($products, 'distri
             </ul>
         </div>
         <div class="feature">
-            <img src="assets/photos/join-supplier-640.webp" alt="" loading="lazy" width="640" height="420">
+            <img src="assets/photos/join-supplier-640.webp" alt="" width="640" height="420">
             <h3><?= t('On the road') ?></h3>
             <ul>
                 <li><?= t('Assign a vehicle and driver to each order') ?></li>

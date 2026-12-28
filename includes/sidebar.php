@@ -35,7 +35,7 @@ $menu = [
 <aside class="sidebar">
 
     <a href="dashboard.php" class="sidebar-brand">
-        <img src="assets/images/agrihub-logo.png" alt="AgriHub">
+        <img src="assets/images/agrihub-logo-light.png" alt="AgriHub">
     </a>
 
     <nav class="sidebar-menu">

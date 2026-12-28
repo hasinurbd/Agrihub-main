@@ -5,6 +5,7 @@
 |
 | data-shop    show "Add to cart" on each product
 | data-base    path from the page to the site root ("" or "../")
+| data-fixed   the map can turn, but not zoom, so it always fits its frame
 | data-plain   only the map: no buttons, labels or details
 | CSS variables --map-left / -right / -top / -bottom keep part of the
 | frame free, in pixels or percent, so text can sit beside the map.
@@ -18,7 +19,7 @@ import { createWorld } from './world.js';
 const TEXT = {
     en: {
         products: 'Produce', farmers: 'Farmers', cold: 'Cold stores', vehicles: 'Vehicles', orders: 'Open orders',
-        add: 'Add to cart', hint: 'Drag to turn the map. Double-click to zoom in.', zoomIn: 'Zoom in', zoomOut: 'Zoom out', reset: 'Reset the view', close: 'Close', show: 'Show on the map',
+        add: 'Add to cart', hint: 'Drag to turn the map. Double-click to zoom in.', hintTurn: 'Drag to turn the map.', zoomIn: 'Zoom in', zoomOut: 'Zoom out', reset: 'Reset the view', close: 'Close', show: 'Show on the map',
         label: 'Map of Bangladesh. Drag to turn it, or use the arrow keys.',
         division: (d) => `${d} division`, farmerCount: (n) => (n === '1' ? '1 active farmer' : `${n} active farmers`),
         capacity: (n) => `Holds ${n} ton`, left: 'left', organic: 'Organic', safe: 'safe range', open: 'Open',
@@ -26,7 +27,7 @@ const TEXT = {
     },
     bn: {
         products: 'পণ্য', farmers: 'কৃষক', cold: 'হিমাগার', vehicles: 'যানবাহন', orders: 'চলমান অর্ডার',
-        add: 'কার্টে যোগ করুন', hint: 'মানচিত্র ঘোরাতে টানুন। বড় করতে ডাবল ক্লিক করুন।', zoomIn: 'বড় করুন', zoomOut: 'ছোট করুন', reset: 'আগের অবস্থায় ফিরুন', close: 'বন্ধ করুন', show: 'মানচিত্রে দেখান',
+        add: 'কার্টে যোগ করুন', hint: 'মানচিত্র ঘোরাতে টানুন। বড় করতে ডাবল ক্লিক করুন।', hintTurn: 'মানচিত্র ঘোরাতে টানুন।', zoomIn: 'বড় করুন', zoomOut: 'ছোট করুন', reset: 'আগের অবস্থায় ফিরুন', close: 'বন্ধ করুন', show: 'মানচিত্রে দেখান',
         label: 'বাংলাদেশের মানচিত্র। ঘোরাতে টানুন, অথবা তীর চিহ্ন ব্যবহার করুন।',
         division: (d) => `${BN_DIVISION[d] ?? d} বিভাগ`, farmerCount: (n) => `${n} জন সক্রিয় কৃষক`,
         capacity: (n) => `ধারণক্ষমতা ${n} টন`, left: 'আছে', organic: 'জৈব', safe: 'নিরাপদ সীমা', open: 'খুলুন',
@@ -71,6 +72,7 @@ function icon(name) {
 function mount(root) {
     const base = root.dataset.base ?? '';
     const plain = 'plain' in root.dataset;
+    const fixed = 'fixed' in root.dataset;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const state = { layers: new Set(LAYERS), selected: null, start: 0 };
     const view = { yaw: 0, pitch: 0, zoom: 1, focus: null };
@@ -215,8 +217,10 @@ function mount(root) {
 
         const tool = (name, title, action) => h('button', { type: 'button', title, 'aria-label': title, onclick: action }, icon(name));
         tools.replaceChildren(
-            tool('plus', t().zoomIn, () => zoom(1.35)),
-            tool('minus', t().zoomOut, () => zoom(1 / 1.35)),
+            ...(fixed ? [] : [
+                tool('plus', t().zoomIn, () => zoom(1.35)),
+                tool('minus', t().zoomOut, () => zoom(1 / 1.35)),
+            ]),
             tool('reset', t().reset, () => { select(null); Object.assign(goal, { yaw: 0, pitch: 0, zoom: 1, focus: null }); invalidate(); }),
         );
 
@@ -244,7 +248,7 @@ function mount(root) {
 
         note.hidden = !failed;
         note.textContent = failed ? t().offline : '';
-        stage.title = t().hint;
+        stage.title = fixed ? t().hintTurn : t().hint;
         drawCard();
     }
 
@@ -300,7 +304,7 @@ function mount(root) {
         if (key && focus) {
             const label = labels.find((l) => l.key === key);
             goal.focus = [label.x, label.z];
-            goal.zoom = Math.max(goal.zoom, 1.5);
+            goal.zoom = fixed ? 1 : Math.max(goal.zoom, 1.5);
         } else if (!key && before) {
             goal.zoom = 1;
         }
@@ -308,7 +312,7 @@ function mount(root) {
     }
 
     function zoom(by) {
-        goal.zoom = clamp(goal.zoom * by, 1, 3.2);
+        goal.zoom = fixed ? 1 : clamp(goal.zoom * by, 1, 3.2);
         invalidate();
     }
 
@@ -425,7 +429,7 @@ function mount(root) {
         stage.addEventListener('dblclick', () => zoom(1.5));
         // Ctrl + wheel zooms. The plain wheel still scrolls the page.
         stage.addEventListener('wheel', (event) => {
-            if (!event.ctrlKey) return;
+            if (!event.ctrlKey || fixed) return;
             event.preventDefault();
             zoom(event.deltaY < 0 ? 1.2 : 1 / 1.2);
         }, { passive: false });

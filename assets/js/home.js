@@ -60,6 +60,19 @@
         "Talk to us": "আমাদের সঙ্গে কথা বলুন",
         "Ask a question, or tell us what your farm, store or shop needs.": "প্রশ্ন করুন, অথবা আপনার খামার, গুদাম বা দোকানের কী দরকার তা জানান।",
         "United City, Badda, Dhaka": "ইউনাইটেড সিটি, বাড্ডা, ঢাকা",
+        "Welcome back": "আবার স্বাগতম",
+        "Email address": "ইমেইল ঠিকানা",
+        "Password": "পাসওয়ার্ড",
+        "Remember me": "আমাকে মনে রাখুন",
+        "Show password": "পাসওয়ার্ড দেখান",
+        "New to AgriHub?": "AgriHub-এ নতুন?",
+        "Create your account": "আপনার অ্যাকাউন্ট খুলুন",
+        "Full name": "পুরো নাম",
+        "Password, at least 6 characters": "পাসওয়ার্ড, অন্তত ৬ অক্ষর",
+        "Password again": "আবার পাসওয়ার্ড",
+        "Create account": "অ্যাকাউন্ট খুলুন",
+        "Already have an account?": "আগে থেকেই অ্যাকাউন্ট আছে?",
+        "Your account is ready. Log in to continue.": "আপনার অ্যাকাউন্ট তৈরি। লগইন করুন।",
         "Back to top": "উপরে ফিরুন"
     };
 
@@ -85,6 +98,79 @@
         var dark = document.body.classList.toggle("theme-dark");
         localStorage.setItem("agrihub_theme", dark ? "dark" : "light");
     });
+
+    /* ---------- Login popup ---------- */
+
+    var box = document.getElementById("loginBox");
+    if (box && box.showModal) {
+        var forms = Array.from(box.querySelectorAll("form"));
+        var done = box.querySelector("[data-login-done]");
+        var LOGIN_BN = {
+            "Invalid email or password.": "ইমেইল বা পাসওয়ার্ড ভুল।",
+            "Passwords do not match.": "দুটি পাসওয়ার্ড মেলেনি।",
+            "An account with this email already exists.": "এই ইমেইলে আগে থেকেই অ্যাকাউন্ট আছে।"
+        };
+
+        var openLogin = function (view) {
+            forms.forEach(function (form) { form.hidden = form.dataset.view !== view; });
+            if (!box.matches(":modal")) { box.close(); box.showModal(); }
+            var form = forms.find(function (f) { return !f.hidden; });
+            var empty = form.querySelector("input:not([type=hidden]):not([type=checkbox]):placeholder-shown, input:invalid");
+            if (empty) empty.focus();
+        };
+        // Opened by the address (?login=1): show it as a popup, and keep the address clean.
+        if (box.open) {
+            openLogin(forms.find(function (f) { return !f.hidden; }).dataset.view);
+            history.replaceState(null, "", location.pathname);
+        }
+        document.querySelectorAll("[data-login-view]").forEach(function (link) {
+            link.addEventListener("click", function (event) { event.preventDefault(); done.hidden = true; openLogin(link.dataset.loginView); });
+        });
+        box.querySelector("[data-login-close]").addEventListener("click", function () { box.close(); });
+        var pressedOutside = false;
+        box.addEventListener("mousedown", function (event) { pressedOutside = event.target === box && !inside(event); });
+        box.addEventListener("click", function (event) { if (pressedOutside && event.target === box && !inside(event)) box.close(); });
+        var inside = function (event) {
+            var r = box.getBoundingClientRect();
+            return event.clientX >= r.left && event.clientX <= r.right && event.clientY >= r.top && event.clientY <= r.bottom;
+        };
+        box.querySelector("[data-show-password]").addEventListener("change", function (event) {
+            forms[0].elements.password.type = event.target.checked ? "text" : "password";
+        });
+
+        forms.forEach(function (form) {
+            form.addEventListener("submit", function (event) {
+                event.preventDefault();
+                var button = form.querySelector("[type=submit]");
+                var bad = form.querySelector(".notice-bad");
+                var body = new URLSearchParams(new FormData(form));
+                body.set("reply", "json");
+                button.disabled = true;
+                bad.hidden = true;
+                fetch(form.action, { method: "POST", credentials: "same-origin", body: body })
+                    .then(function (response) { return response.json(); })
+                    .then(function (result) {
+                        button.disabled = false;
+                        if (result.error) {
+                            bad.textContent = lang === "bn" ? LOGIN_BN[result.error] || result.error : result.error;
+                            bad.hidden = false;
+                        } else if (form.dataset.view === "register") {
+                            forms[0].elements.email.value = form.elements.email.value;
+                            form.reset();
+                            done.hidden = false;
+                            openLogin("login");
+                        } else {
+                            location.href = result.go;
+                        }
+                    })
+                    .catch(function () {
+                        button.disabled = false;
+                        bad.textContent = lang === "bn" ? "সার্ভারে সংযোগ হয়নি। আবার চেষ্টা করুন।" : "Could not reach the server. Please try again.";
+                        bad.hidden = false;
+                    });
+            });
+        });
+    }
 
     /* ---------- Product filter ---------- */
 

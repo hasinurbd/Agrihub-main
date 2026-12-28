@@ -74,21 +74,22 @@ $headerUnreadCount =
     <link rel="icon" type="image/png" href="assets/images/agrihub-logo.png">
 
     <link rel="stylesheet" href="assets/css/fonts.css?v=1">
-    <link rel="stylesheet" href="assets/css/products.css?v=3">
+    <link rel="stylesheet" href="assets/css/products.css?v=4">
     <link
         rel="stylesheet"
-        href="assets/css/style.css?v=6"
+        href="assets/css/style.css?v=7"
     >
 
     <?php if (!empty($pageHasMap)): ?>
-        <link rel="stylesheet" href="assets/map/agri-map.css?v=3">
-        <script src="assets/map/agri-map.js?v=3" defer></script>
+        <link rel="stylesheet" href="assets/map/agri-map.css?v=4">
+        <script src="assets/map/agri-map.js?v=4" defer></script>
     <?php endif; ?>
 
 </head>
 
 
 <body class="app-body">
+<script>if (localStorage.getItem("agrihub_theme") === "dark") document.body.classList.add("theme-dark");</script>
 
 <div class="app-layout">
 
@@ -145,6 +146,13 @@ $headerUnreadCount =
             <!-- TOP BAR ACTIONS -->
 
             <div class="topbar-actions">
+
+
+                <!-- BLACK OR WHITE THEME -->
+
+                <button type="button" class="topbar-theme" id="themeToggle" aria-label="Change between white and black" title="Change theme">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path class="fill" d="M12 4a8 8 0 0 1 0 16z"/></svg>
+                </button>
 
 
                 <!-- NOTIFICATIONS -->

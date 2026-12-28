@@ -4,6 +4,8 @@ Everything is in one file, `database/database.sql`. Import it once in phpMyAdmin
 
 The file has nine parts. Search for `PART 5`, for example, to jump to the queries.
 
+phpMyAdmin only says that the import succeeded. To see results, click the `agrihub` database, open the SQL tab, paste Part 5 or Part 7 and click Go. In Parts 6, 8 and 9, paste one statement at a time. Part 8 ends with a short live demo of the triggers.
+
 | # | Requirement | Where |
 |---|---|---|
 | 1 | 7+ tables in 3NF with constraints | Part 1, 26 tables |

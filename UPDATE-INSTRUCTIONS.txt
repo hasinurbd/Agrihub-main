@@ -14,7 +14,9 @@ AGRIHUB UPDATE - HOW TO UPDATE AN EXISTING INSTALLATION
    e. Choose the file  database\database.sql  from this folder, then click "Go".
    f. You should see: the import finished with no errors.
    This step is needed: it adds new tables, sample data, views and triggers.
-   This one file also runs the project queries and shows their results.
+   To see the results of the project queries: click the agrihub database, open
+   the SQL tab, paste PART 5 or PART 7 and click Go. In parts 6, 8 and 9,
+   paste one statement at a time.
 
 3. Open http://localhost/Agrihub/ and press Ctrl+F5 to reload.
 

@@ -94,7 +94,7 @@ require_once __DIR__ . '/includes/header.php';
     <div class="card-header">
         <div>
             <h3>Demand comparison</h3>
-            <p class="card-subtitle">Each row shows current demand (dark) and predicted demand (light).</p>
+            <p class="card-subtitle">Each row shows current demand, then predicted demand.</p>
         </div>
         <div class="chart-legend">
             <span class="legend-item"><span class="legend-dot" style="background:var(--green-900)"></span>Current</span>

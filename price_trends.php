@@ -143,10 +143,10 @@ function getChartPoint(
     min-width: 66px;
     height: 38px;
     padding: 0 18px;
-    border: 1px solid #dfe5df;
+    border: 1px solid var(--border);
     border-radius: 9px;
-    background: #ffffff;
-    color: #4f5d53;
+    background: var(--white);
+    color: var(--text-muted);
     font-size: 14px;
     font-weight: 600;
     text-decoration: none;
@@ -165,8 +165,8 @@ function getChartPoint(
 }
 
 .prototype-price-chart-card {
-    background: #ffffff;
-    border: 1px solid #e5e9e6;
+    background: var(--white);
+    border: 1px solid var(--border);
     border-radius: 18px;
     overflow: hidden;
 }
@@ -177,7 +177,7 @@ function getChartPoint(
 
 .prototype-chart-title h3 {
     margin: 0;
-    color: #26352b;
+    color: var(--text);
     font-size: 17px;
     font-weight: 700;
 }
@@ -197,7 +197,7 @@ function getChartPoint(
 }
 
 .prototype-chart-grid {
-    stroke: #e6ebe7;
+    stroke: var(--border);
     stroke-width: 1;
 }
 
@@ -207,7 +207,7 @@ function getChartPoint(
 }
 
 .prototype-chart-label {
-    fill: #68766c;
+    fill: var(--text-muted);
     font-size: 12px;
 }
 
@@ -244,7 +244,7 @@ function getChartPoint(
 }
 
 .prototype-chart-point {
-    fill: #ffffff;
+    fill: var(--white);
     stroke-width: 2.3;
     cursor: pointer;
     transition: r 0.15s ease;
@@ -268,7 +268,7 @@ function getChartPoint(
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    color: #68766c;
+    color: var(--text-muted);
     font-size: 12px;
 }
 
@@ -296,7 +296,7 @@ function getChartPoint(
     left: 6px;
     top: 1px;
     border: 2px solid currentColor;
-    background: #ffffff;
+    background: var(--white);
     border-radius: 50%;
 }
 
@@ -328,8 +328,8 @@ function getChartPoint(
     z-index: 9999;
     min-width: 150px;
     padding: 11px 13px;
-    background: rgba(255, 255, 255, 0.98);
-    border: 1px solid #dce3dd;
+    background: var(--white);
+    border: 1px solid var(--border);
     border-radius: 8px;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
     pointer-events: none;
@@ -339,13 +339,13 @@ function getChartPoint(
 .price-chart-tooltip strong {
     display: block;
     margin-bottom: 5px;
-    color: #29372d;
+    color: var(--text);
     font-size: 13px;
 }
 
 .price-chart-tooltip span {
     display: block;
-    color: #657269;
+    color: var(--text-muted);
     font-size: 13px;
 }
 

@@ -216,13 +216,27 @@ export function createWorld(canvas, { still }) {
         camera.clearViewOffset();
         camera.updateProjectionMatrix();
 
-        // Measure the outline from the resting angle, then set the distance to fit.
+        frameInset = inset;
+        fitted = '';
+    }
+
+    // Measures the outline at the current angle and sets the distance to fit, so
+    // the country stays inside its part of the frame however it is turned.
+    let frameInset = { left: 0, right: 0, top: 0, bottom: 0 };
+    let fitted = '';
+    function fit(yaw, pitch) {
+        const key = `${yaw.toFixed(3)} ${pitch.toFixed(3)}`;
+        if (key === fitted) return;
+        fitted = key;
+        const inset = frameInset;
+        camera.clearViewOffset();
+        camera.updateProjectionMatrix();
         const freeW = Math.max(80, width - inset.left - inset.right);
         const freeH = Math.max(80, height - inset.top - inset.bottom);
         distance = 20;
         let box = null;
         for (let pass = 0; pass < 5; pass++) {
-            placeCamera({ yaw: 0, pitch: 0, zoom: 1, focus: null });
+            placeCamera({ yaw, pitch, zoom: 1, focus: null });
             box = { l: Infinity, r: -Infinity, t: Infinity, b: -Infinity };
             for (const [x, z] of edge) {
                 v.set(x, 0, z).project(camera);
@@ -239,6 +253,7 @@ export function createWorld(canvas, { still }) {
     const ease = (t) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
 
     function render(time, view, state) {
+        fit(view.yaw, view.pitch);
         placeCamera(view);
         for (const o of objects) {
             const on = state.layers.has(o.item.layer);

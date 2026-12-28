@@ -52,9 +52,9 @@ function money($amount)
     <meta name="description" content="Buy fresh produce and track farmers, harvests, cold storage, orders and deliveries across Bangladesh.">
     <link rel="icon" type="image/png" href="assets/images/agrihub-logo.png">
     <link rel="stylesheet" href="assets/css/fonts.css?v=1">
-    <link rel="stylesheet" href="assets/map/agri-map.css?v=3">
-    <link rel="stylesheet" href="assets/css/home.css?v=5">
-    <script src="assets/js/home.js?v=3" defer></script>
+    <link rel="stylesheet" href="assets/map/agri-map.css?v=4">
+    <link rel="stylesheet" href="assets/css/home.css?v=6">
+    <script src="assets/js/home.js?v=4" defer></script>
 </head>
 <body>
 <script>if (localStorage.getItem("agrihub_theme") === "dark") document.body.classList.add("theme-dark");</script>
@@ -68,7 +68,6 @@ function money($amount)
             <a href="index.php"><?= t('Home') ?></a>
             <a href="index.php#features"><?= t('Features') ?></a>
             <a href="index.php#contact"><?= t('Contact') ?></a>
-            <a href="cart.php" class="nav-cart"><?= icon('cart', 20) ?><?= t('Cart') ?><b id="cartCount"<?= cartCount() ? '' : ' hidden' ?>><?= cartCount() ?></b></a>
         </nav>
         <div class="nav-tools">
             <button type="button" class="theme" id="themeToggle" aria-label="Change between light and dark" title="Change theme">
@@ -78,13 +77,15 @@ function money($amount)
                 <button type="button" data-lang="en" aria-pressed="true">Eng</button>
                 <button type="button" data-lang="bn" aria-pressed="false" lang="bn">বাংলা</button>
             </div>
+            <a href="cart.php" class="nav-cart" aria-label="Cart" title="Cart"><?= icon('cart', 24) ?><b id="cartCount"<?= cartCount() ? '' : ' hidden' ?>><?= cartCount() ?></b></a>
             <?php if ($loggedIn): ?>
                 <a href="auth/logout.php" class="btn btn-line"><?= t('Log out') ?></a>
                 <a href="dashboard.php" class="btn btn-main"><?= t('My dashboard') ?></a>
             <?php else: ?>
-                <a href="auth/login.php" class="btn btn-main"><?= t('Login') ?></a>
+                <a href="?login=1" class="btn btn-main" data-login-view="login"><?= t('Login') ?></a>
             <?php endif; ?>
         </div>
     </div>
 </header>
+<?php if (!$loggedIn) { require __DIR__ . '/login_box.php'; } ?>
 <p class="toast" id="toast" role="status" hidden></p>

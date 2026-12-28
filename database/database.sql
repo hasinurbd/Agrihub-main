@@ -4,6 +4,9 @@
 
    HOW TO IMPORT
    phpMyAdmin > Import > choose this file > Go   (as root)
+   To SEE results: click the agrihub database, open the SQL tab,
+   paste PART 5 or PART 7 and click Go. In parts 6, 8 and 9, paste
+   one statement at a time. An import only says that it succeeded.
    Running it again is safe: tables use IF NOT EXISTS and sample
    rows use INSERT IGNORE, so your own records are kept.
 
@@ -3318,18 +3321,16 @@ WHERE price_date = '2026-12-01';
    The test rows are removed again by ROLLBACK.
 ========================================================= */
 
-SELECT trigger_name, action_timing, event_manipulation, event_object_table
-FROM information_schema.triggers
-WHERE trigger_schema = DATABASE()
-ORDER BY event_object_table, action_timing;
+SHOW TRIGGERS;
 
 -- Tries to save two bad rows. The BEFORE triggers refuse them with SIGNAL.
--- The procedure catches each error and shows it, so the import can go on.
+-- The procedure catches each error and keeps its message, so the import can go on.
+-- It shows nothing itself: phpMyAdmin stops with error #2014 when CALL returns rows.
 DROP PROCEDURE IF EXISTS test_signal_triggers;
 
 DELIMITER $$
 
-CREATE PROCEDURE test_signal_triggers()
+CREATE PROCEDURE test_signal_triggers(OUT order_message TEXT, OUT check_message TEXT)
 BEGIN
     DECLARE message TEXT DEFAULT 'NOT REFUSED';
 
@@ -3340,7 +3341,7 @@ BEGIN
         SELECT 'ORD9901', id, 'Test Buyer', available + 1, 1000, '2026-12-28', 'Pending'
         FROM inventory ORDER BY id LIMIT 1;
     END;
-    SELECT 'Order for too much stock' AS test, message AS error_message;
+    SET order_message = message;
 
     SET message = 'NOT REFUSED';
     BEGIN
@@ -3349,7 +3350,7 @@ BEGIN
         INSERT INTO quality_checks (id, batch_id, inspector, inspection_date, grade, moisture, result)
         VALUES ('QC9901', 'HB9901', 'Test Inspector', '2026-11-30', 'A', 12.00, 'Approved');
     END;
-    SELECT 'Check dated before the harvest' AS test, message AS error_message;
+    SET check_message = message;
 END$$
 
 DELIMITER ;
@@ -3365,7 +3366,10 @@ INSERT INTO cold_stores (id, name, location, capacity_ton, min_temp_c, max_temp_
 VALUES ('CS9901', 'Test Cold Store', 'Dhaka', 10, 2.0, 5.0);
 
 -- BEFORE INSERT: both rows are refused.
-CALL test_signal_triggers();
+CALL test_signal_triggers(@order_message, @check_message);
+SELECT 'Order for too much stock' AS test, @order_message AS error_message
+UNION ALL
+SELECT 'Check dated before the harvest', @check_message;
 
 -- AFTER INSERT: the result of a quality check is copied to the batch.
 INSERT INTO quality_checks (id, batch_id, inspector, inspection_date, grade, moisture, result)
@@ -3384,10 +3388,25 @@ ROLLBACK;
 
 DROP PROCEDURE IF EXISTS test_signal_triggers;
 
-/* To show the raw error in class, run this statement alone. It must fail:
+/* LIVE DEMO FOR CLASS
+   Paste ONE statement at a time into the SQL tab and click Go.
+
+1. A bad order. It must fail with the message of the trigger:
 
 INSERT INTO market_orders (id, inventory_id, buyer, quantity, amount, order_date, status)
 VALUES ('ORD9903', 'INV103', 'Test Buyer', 999, 1000, '2026-12-28', 'Pending');
+
+2. Change the status of an order:
+
+UPDATE market_orders SET status = 'Processing' WHERE id = 'ORD114';
+
+3. See that the trigger logged it:
+
+SELECT * FROM market_order_log ORDER BY id DESC;
+
+4. Change it back:
+
+UPDATE market_orders SET status = 'Pending' WHERE id = 'ORD114';
 */
 
 

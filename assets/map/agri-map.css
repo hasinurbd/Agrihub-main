@@ -74,9 +74,10 @@
 .agri-map-store.is-alert b { color: #c23321; }
 .agri-map-note { position: absolute; left: calc(var(--map-left, 0px) + 16px); bottom: 16px; margin: 0; padding: 8px 12px; border-radius: 6px; background: var(--map-panel); font-size: 14px; max-width: calc(100% - var(--map-left, 0px) - 84px); }
 
-body.theme-dark .agri-map { --map-ink: #e6f1ec; --map-panel: #12332a; --map-soft: #1f473b; }
-body.theme-dark .agri-map-label { background: rgba(10, 34, 28, 0.88); }
+body.theme-dark .agri-map { --map-ink: #f2f2f2; --map-panel: #1a1a1a; --map-soft: #333333; }
+body.theme-dark .agri-map-label { background: rgba(20, 20, 20, 0.9); }
 body.theme-dark .agri-map-label:hover, body.theme-dark .agri-map-label.is-on { background: #f2b90c; color: #10291f; }
+body.theme-dark .agri-map-chip[data-layer="vehicles"] { --chip: #a9b8c2; }
 body.theme-dark .agri-map-label.is-alert { background: #c23321; }
 body.theme-dark .agri-map-store.is-alert b { color: #ff9b8a; }
 
