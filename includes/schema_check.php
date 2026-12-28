@@ -12,15 +12,6 @@ ob_start(function ($output) use (&$databaseReady) {
     if ($databaseReady) {
         return $output;
     }
-    if (getenv('AGRIHUB_HOSTED')) {
-        return databaseMessagePage('AgriHub cannot reach the database',
-            '<ol>
-                <li>In Vercel, open your project, then <strong>Settings</strong> and <strong>Environment Variables</strong>.</li>
-                <li>Check that the database settings are there: <code>TIDB_HOST</code> and the others from TiDB Cloud, or <code>DB_HOST</code>, <code>DB_PORT</code>, <code>DB_USER</code>, <code>DB_PASSWORD</code> and <code>DB_NAME</code>.</li>
-                <li>After a change, open <strong>Deployments</strong> and choose <strong>Redeploy</strong>.</li>
-            </ol>
-            <p class="note">The exact error is in the project\'s Logs.</p>');
-    }
     return databaseMessagePage('AgriHub cannot reach the database',
         '<p>The website needs MySQL to show products, the cart and the map.</p>
         <ol>

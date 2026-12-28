@@ -1,6 +1,0 @@
-.git
-.vercel
-.env*
-node_modules
-config/db.php
-storage/attachments/*

@@ -11,65 +11,15 @@ require_once __DIR__ . '/order_data.php';
 |--------------------------------------------------------------------------
 | Attachments: pictures (JPG, PNG) and PDF files
 |--------------------------------------------------------------------------
-| Files are saved in storage/attachments with random names. On Vercel, where
-| files do not last, they are saved in the attachment_files table. The database
+| Files are saved in storage/attachments with random names. The database
 | row keeps the original name. Files are only sent through download.php.
 */
 
-define('ATTACHMENTS_IN_DATABASE', (bool) getenv('AGRIHUB_HOSTED'));
-define('ATTACHMENT_MAX_MB', ATTACHMENTS_IN_DATABASE ? 4 : 5); // Vercel accepts requests up to 4.5 MB
-define('ATTACHMENT_MAX_BYTES', ATTACHMENT_MAX_MB * 1024 * 1024);
+define('ATTACHMENT_MAX_BYTES', 5 * 1024 * 1024); // 5 MB
 
 function attachmentStorageDir()
 {
     return __DIR__ . '/../storage/attachments';
-}
-
-function storeAttachmentFile($uploadedPath, $storedName)
-{
-    global $pdo;
-
-    if (!ATTACHMENTS_IN_DATABASE) {
-        return move_uploaded_file($uploadedPath, attachmentStorageDir() . '/' . $storedName);
-    }
-    if (!is_uploaded_file($uploadedPath)) {
-        return false;
-    }
-
-    try {
-        return $pdo->prepare('INSERT INTO attachment_files (stored_name, content) VALUES (?, ?)')
-            ->execute([$storedName, file_get_contents($uploadedPath)]);
-    } catch (PDOException $e) {
-        return false;
-    }
-}
-
-// The file's content, or null when it is missing.
-function readAttachmentFile($storedName)
-{
-    global $pdo;
-
-    if (!ATTACHMENTS_IN_DATABASE) {
-        $path = attachmentStorageDir() . '/' . $storedName;
-        return is_file($path) ? file_get_contents($path) : null;
-    }
-
-    $stmt = $pdo->prepare('SELECT content FROM attachment_files WHERE stored_name = ?');
-    $stmt->execute([$storedName]);
-    $content = $stmt->fetchColumn();
-
-    return $content === false ? null : $content;
-}
-
-function removeAttachmentFile($storedName)
-{
-    global $pdo;
-
-    if (!ATTACHMENTS_IN_DATABASE) {
-        @unlink(attachmentStorageDir() . '/' . $storedName);
-        return;
-    }
-    $pdo->prepare('DELETE FROM attachment_files WHERE stored_name = ?')->execute([$storedName]);
 }
 
 function attachmentAllowedMimes()
@@ -107,13 +57,13 @@ function validateAttachmentUpload(array $file)
             return [null, null, 'Please choose a file to upload.'];
         case UPLOAD_ERR_INI_SIZE:
         case UPLOAD_ERR_FORM_SIZE:
-            return [null, null, 'The file is too large. The maximum size is ' . ATTACHMENT_MAX_MB . ' MB.'];
+            return [null, null, 'The file is too large. The maximum size is 5 MB.'];
         default:
             return [null, null, 'The upload failed. Please try again.'];
     }
 
     if ($file['size'] <= 0 || $file['size'] > ATTACHMENT_MAX_BYTES) {
-        return [null, null, 'The file must be between 1 byte and ' . ATTACHMENT_MAX_MB . ' MB.'];
+        return [null, null, 'The file must be between 1 byte and 5 MB.'];
     }
 
     // Check the real file content, not just the name.
@@ -139,8 +89,9 @@ function saveAttachment($entityType, $entityId, array $file)
     }
 
     $storedName = bin2hex(random_bytes(16)) . '.' . $ext;
+    $target = attachmentStorageDir() . '/' . $storedName;
 
-    if (!storeAttachmentFile($file['tmp_name'], $storedName)) {
+    if (!move_uploaded_file($file['tmp_name'], $target)) {
         return [null, 'Could not save the file. Check that the storage folder is writable.'];
     }
 
@@ -155,7 +106,7 @@ function saveAttachment($entityType, $entityId, array $file)
 
         return [(int) $pdo->lastInsertId(), ''];
     } catch (PDOException $e) {
-        removeAttachmentFile($storedName);
+        @unlink($target);
         return [null, 'Could not save the file details. Please try again.'];
     }
 }
@@ -194,7 +145,7 @@ function deleteAttachment($id)
     }
 
     $pdo->prepare('DELETE FROM attachments WHERE id = ?')->execute([(int) $id]);
-    removeAttachmentFile($row['stored_name']);
+    @unlink(attachmentStorageDir() . '/' . $row['stored_name']);
 
     return true;
 }

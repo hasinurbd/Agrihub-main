@@ -415,24 +415,6 @@ CREATE TABLE IF NOT EXISTS product_order_items (
     CONSTRAINT chk_order_items_qty CHECK (quantity > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-/* ---------------------------------------------------------
-   Used only when the site runs on Vercel, where files do not last:
-   logins and carts, and the content of uploaded files.
---------------------------------------------------------- */
-CREATE TABLE IF NOT EXISTS sessions (
-    id VARCHAR(128) NOT NULL,
-    data MEDIUMTEXT NOT NULL,
-    last_used INT UNSIGNED NOT NULL,
-    PRIMARY KEY (id),
-    KEY idx_sessions_last_used (last_used)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
-CREATE TABLE IF NOT EXISTS attachment_files (
-    stored_name VARCHAR(100) NOT NULL,
-    content MEDIUMBLOB NOT NULL,
-    PRIMARY KEY (stored_name)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-
 CREATE TABLE IF NOT EXISTS inventory (
     id VARCHAR(10) NOT NULL,
     batch_id VARCHAR(10) NOT NULL,

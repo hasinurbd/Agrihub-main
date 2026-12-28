@@ -12,9 +12,9 @@ if (!$row) {
     exit;
 }
 
-$content = readAttachmentFile($row['stored_name']);
+$path = attachmentStorageDir() . '/' . $row['stored_name'];
 
-if ($content === null) {
+if (!is_file($path)) {
     http_response_code(404);
     echo 'File not found on the server.';
     exit;
@@ -25,8 +25,8 @@ $asDownload = ($_GET['dl'] ?? '') === '1';
 $name = str_replace(['"', "\r", "\n"], '', $row['original_name']);
 
 header('Content-Type: ' . $row['mime_type']);
-header('Content-Length: ' . strlen($content));
+header('Content-Length: ' . filesize($path));
 header('X-Content-Type-Options: nosniff');
 header('Content-Disposition: ' . ($asDownload ? 'attachment' : 'inline') . '; filename="' . $name . '"');
-echo $content;
+readfile($path);
 exit;

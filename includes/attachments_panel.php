@@ -15,7 +15,7 @@ $returnQuery = urlencode($attachReturn);
     <div class="card-header">
         <div>
             <h3>Pictures and documents</h3>
-            <p class="card-subtitle">JPG, PNG or PDF, up to <?= ATTACHMENT_MAX_MB ?> MB each.</p>
+            <p class="card-subtitle">JPG, PNG or PDF, up to 5 MB each.</p>
         </div>
         <span class="status-badge"><?= count($attachments) ?> file<?= count($attachments) === 1 ? '' : 's' ?></span>
     </div>
@@ -35,7 +35,7 @@ $returnQuery = urlencode($attachReturn);
         <label class="upload-drop">
             <span class="upload-drop-icon"><?= icon('upload', 22) ?></span>
             <span class="upload-drop-text">Choose a picture or PDF</span>
-            <input type="file" name="attachment" onchange="this.setCustomValidity(this.files[0] && this.files[0].size > <?= ATTACHMENT_MAX_BYTES ?> ? 'The file is too large. The maximum size is <?= ATTACHMENT_MAX_MB ?> MB.' : ''); this.reportValidity()" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" required>
+            <input type="file" name="attachment" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" required>
         </label>
         <button type="submit" class="btn btn-primary">Upload</button>
     </form>
