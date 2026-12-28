@@ -75,6 +75,8 @@ C:\xampp\htdocs\Agrihub
 3. Choose `C:\xampp\htdocs\Agrihub\database\database.sql`.
 4. Click **Import** (or **Go**).
 
+If the `agrihub` database already exists, you can skip this: open the site and click **Set up the database**.
+
 The file creates the `agrihub` database with its tables and sample data. Importing it into an older AgriHub database is safe too: it keeps your records and adds only what is missing.
 
 ### 4. Configure the database connection
@@ -99,6 +101,22 @@ Visit **http://localhost/Agrihub/**, register an account, and log in.
 - **Page not found:** Confirm the folder is named `Agrihub` inside `htdocs` and Apache is running.
 - **Database connection error:** Confirm MySQL is running, the SQL import succeeded, and `config/db.php` has the correct credentials.
 - **Port conflict:** Check the Apache and MySQL ports in XAMPP and adjust the local URL if Apache is configured to use a non-default port.
+
+## ▲ Run It on Vercel
+
+Vercel builds `Dockerfile.vercel`, which runs the site on Apache and PHP as XAMPP does. The database runs at a separate provider. TiDB Cloud works with MySQL code and can be added from the Vercel Marketplace.
+
+1. In Vercel, choose **Add New > Project** and import this repository. If Vercel asks for a preset, choose **Container**. Deploy it.
+2. In the project, open **Storage**, add **TiDB Cloud** and connect it to the project. If it asks for a framework, choose **General**. Pick the region nearest to your project's Function region, because every page reads from the database.
+3. Open **Deployments** and choose **Redeploy**, so the site receives the database settings.
+4. Open the site and click **Set up the database**. This adds the tables and the sample data once.
+
+For another MySQL 8 provider, set these under **Settings > Environment Variables** instead of step 2: `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`. If the provider gives you a CA certificate, put its text in `DB_SSL_CA`.
+
+Differences from XAMPP, all handled in the `hosting` folder:
+
+- Logins, carts and uploaded files are kept in the database, because files on Vercel do not last.
+- An uploaded file can be up to 4 MB instead of 5 MB.
 
 ## 🗄️ Database and Relationships
 
@@ -145,6 +163,7 @@ Agrihub/
 ├── auth/
 ├── config/
 │   └── db.example.php
+├── hosting/              # only used on Vercel
 ├── includes/
 ├── dashboard.php
 ├── farmers.php

@@ -17,7 +17,8 @@ AGRIHUB UPDATE - HOW TO UPDATE AN EXISTING INSTALLATION
 
 3. Open http://localhost/Agrihub/ and press Ctrl+F5 to reload.
 
-If the site shows "Your database needs to be re-imported", repeat step 2.
+If the site shows "Set up the database", click the button on that page.
+It does the same as step 2.
 
 If you see "Access denied for user 'agrihub'", set the username in
 config\db.php to root (with an empty password), or create the agrihub user.

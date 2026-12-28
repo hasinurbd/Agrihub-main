@@ -2,7 +2,7 @@
 
 /*
 | Stops the page with a clear message when the database is older than the code.
-| Fix: import database/database.sql into the agrihub database (the single full file).
+| Fix: click the button on that page, or import database/database.sql.
 */
 
 // config/db.php stops the script when MySQL cannot be reached.
@@ -11,6 +11,15 @@ $databaseReady = false;
 ob_start(function ($output) use (&$databaseReady) {
     if ($databaseReady) {
         return $output;
+    }
+    if (getenv('AGRIHUB_HOSTED')) {
+        return databaseMessagePage('AgriHub cannot reach the database',
+            '<ol>
+                <li>In Vercel, open your project, then <strong>Settings</strong> and <strong>Environment Variables</strong>.</li>
+                <li>Check that the database settings are there: <code>TIDB_HOST</code> and the others from TiDB Cloud, or <code>DB_HOST</code>, <code>DB_PORT</code>, <code>DB_USER</code>, <code>DB_PASSWORD</code> and <code>DB_NAME</code>.</li>
+                <li>After a change, open <strong>Deployments</strong> and choose <strong>Redeploy</strong>.</li>
+            </ol>
+            <p class="note">The exact error is in the project\'s Logs.</p>');
     }
     return databaseMessagePage('AgriHub cannot reach the database',
         '<p>The website needs MySQL to show products, the cart and the map.</p>
@@ -54,19 +63,46 @@ function requireUpToDateDatabase()
         return;
     }
 
+    $error = '';
+    if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['setup_database'])) {
+        $error = setUpDatabase();
+        if ($error === '') {
+            header('Location: ' . basename($_SERVER['SCRIPT_NAME']));
+            exit;
+        }
+    }
+
     http_response_code(503);
     header('Content-Type: text/html; charset=UTF-8');
-    echo databaseMessagePage('Your database needs to be re-imported',
-        '<p>This version of AgriHub needs tables that your database does not have yet, such as the cart orders.</p>
-        <ol>
-            <li>Open <code>http://localhost/phpmyadmin</code>.</li>
-            <li>Click the <strong>agrihub</strong> database on the left.</li>
-            <li>Click the <strong>Import</strong> tab.</li>
-            <li>Choose the file <code>database\\database.sql</code> from your AgriHub folder, then click <strong>Go</strong>.</li>
-            <li>Come back here and reload this page.</li>
-        </ol>
-        <p class="note">Your own records are kept. The file only adds what is missing.</p>');
+    echo databaseMessagePage('Set up the database',
+        ($error !== '' ? '<p><strong>That did not work.</strong> ' . htmlspecialchars($error) . '</p>' : '')
+        . '<p>AgriHub needs tables that your database does not have yet. Click the button to add them, with the sample data.</p>
+        <form method="POST"><button type="submit" name="setup_database" value="1">Set up the database</button></form>
+        <p class="note">Your own records are kept. Only what is missing is added.
+        You can also import <code>database/database.sql</code> yourself, for example in phpMyAdmin.</p>');
     exit;
+}
+
+// Runs database/database.sql in the connected database. Returns '' or an error message.
+// Only called while tables are missing, and the file can safely run more than once.
+function setUpDatabase()
+{
+    global $pdo;
+
+    $sql = file_get_contents(__DIR__ . '/../database/database.sql');
+    // Stay in the database config/db.php chose, whatever its name is.
+    $sql = preg_replace('/^(CREATE DATABASE\b[^;]*|USE agrihub);/mi', '', $sql);
+
+    try {
+        $result = $pdo->query($sql);
+        while ($result->nextRowset()) {
+            // Reading every result also reports an error in any later statement.
+        }
+        $result->closeCursor();
+        return databaseNeedsUpgrade() ? 'Some tables are still missing.' : '';
+    } catch (PDOException $e) {
+        return $e->getMessage();
+    }
 }
 
 function databaseMessagePage($title, $body)
@@ -84,6 +120,7 @@ function databaseMessagePage($title, $body)
         ol { line-height: 1.8; padding-left: 22px; }
         code { background: #eef5f0; padding: 2px 6px; border-radius: 6px; }
         .note { color: #5d6f64; font-size: 14px; margin-top: 18px; }
+        button { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 12px 20px; background: #17834b; color: #fff; cursor: pointer; }
     </style>
 </head>
 <body>

@@ -1,0 +1,15 @@
+# Runs AgriHub on Vercel: the same Apache and PHP as XAMPP, in a container.
+# XAMPP does not use this file or the hosting folder.
+FROM php:8.3-apache
+
+RUN docker-php-ext-install pdo_mysql && a2enmod headers
+
+COPY hosting/apache.conf /etc/apache2/sites-available/000-default.conf
+COPY hosting/php.ini /usr/local/etc/php/conf.d/agrihub.ini
+COPY . /var/www/html/
+COPY hosting/db.php /var/www/html/config/db.php
+
+# Only /tmp is writable on Vercel. PORT is the port Vercel sends requests to.
+ENV AGRIHUB_HOSTED=1 PORT=80 APACHE_RUN_DIR=/tmp/apache APACHE_LOCK_DIR=/tmp/apache APACHE_PID_FILE=/tmp/apache/apache2.pid
+RUN echo 'Listen ${PORT}' > /etc/apache2/ports.conf
+CMD ["sh", "-c", "mkdir -p /tmp/apache && exec apache2-foreground"]
