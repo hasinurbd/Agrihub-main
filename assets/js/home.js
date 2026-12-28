@@ -60,6 +60,7 @@
         "Chilli, Bogura": "মরিচ, বগুড়া", "Photos:": "ছবি:", "Planting": "রোপণ", "Growing": "বৃদ্ধি", "Harvest": "ফসল তোলা",
         "Cold store, Munshiganj": "হিমাগার, মুন্সিগঞ্জ", "Too warm. Alert sent.": "তাপমাত্রা বেশি। সতর্কতা পাঠানো হয়েছে।",
         "Bogura": "বগুড়া", "Dhaka": "ঢাকা", "On the way": "পথে আছে",
+        "Send an email": "ইমেইল পাঠান",
         "Talk to us": "আমাদের সঙ্গে কথা বলুন",
         "Ask a question, or tell us what your farm, store or shop needs.": "প্রশ্ন করুন, অথবা আপনার খামার, গুদাম বা দোকানের কী দরকার তা জানান।",
         "United City, Badda, Dhaka": "ইউনাইটেড সিটি, বাড্ডা, ঢাকা",

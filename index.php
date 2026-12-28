@@ -177,20 +177,22 @@ $districtCount = count(array_unique(array_filter(array_column($products, 'distri
 
 <section class="contact" id="contact">
     <div class="wrap contact-row">
-        <div>
+        <div class="contact-say">
             <h2><?= t('Talk to us') ?></h2>
             <p><?= t('Ask a question, or tell us what your farm, store or shop needs.') ?></p>
+            <a class="btn btn-main btn-big" href="mailto:group4dbms@gmail.com"><?= t('Send an email') ?></a>
         </div>
         <address>
-            <a href="mailto:group4dbms@gmail.com"><?= icon('mail', 22) ?><span>group4dbms@gmail.com</span></a>
-            <a href="tel:+8801647706099"><?= icon('phone', 22) ?><span>+880 1647-706099</span></a>
-            <div><?= icon('pin', 22) ?><?= t('United City, Badda, Dhaka') ?></div>
+            <a href="mailto:group4dbms@gmail.com"><?= icon('mail', 24) ?><span><small><?= t('Email address') ?></small>group4dbms@gmail.com</span></a>
+            <a href="tel:+8801647706099"><?= icon('phone', 24) ?><span><small><?= t('Phone number') ?></small>+880 1647-706099</span></a>
+            <div><?= icon('pin', 24) ?><span><small><?= t('Address') ?></small><?= t('United City, Badda, Dhaka') ?></span></div>
         </address>
     </div>
-    <div class="wrap foot">
+    <footer class="wrap foot">
+        <span class="nav-brand"><img src="assets/images/agrihub-logo.png" alt="AgriHub"></span>
         <span>© <?= date('Y') ?> AgriHub</span>
-        <a href="#top"><?= t('Back to top') ?></a>
-    </div>
+        <a class="foot-top" href="#top"><?= t('Back to top') ?><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 20V5M5 12l7-7 7 7"/></svg></a>
+    </footer>
 </section>
 </main>
 </body>
