@@ -106,7 +106,7 @@ Visit **http://localhost/Agrihub/**, register an account, and log in.
 
 The application uses a relational MySQL database named **`agrihub`**. The file `database/database.sql` holds the schema and sample data.
 
-[DATABASE-REQUIREMENTS.md](DATABASE-REQUIREMENTS.md) shows where each course requirement is met. The queries are in `database/project_queries.sql`.
+[DATABASE-REQUIREMENTS.md](DATABASE-REQUIREMENTS.md) shows where each course requirement is met. Tables, data, views, triggers and queries are all in `database/database.sql`.
 
 Key relationships include:
 

@@ -1,26 +1,23 @@
 # Database requirements
 
-Where each project requirement is met. Two files hold everything:
+Everything is in one file, `database/database.sql`. Import it once in phpMyAdmin as `root`: it creates the tables, sample data, views and triggers, and then runs the queries, GRANT and REVOKE, EXPLAIN and trigger tests.
 
-- `database/database.sql`: tables, sample data, indexes, views and triggers
-- `database/project_queries.sql`: queries Q1 to Q12, users with GRANT and REVOKE, EXPLAIN and trigger tests
-
-Import `database.sql` first, then `project_queries.sql` (in phpMyAdmin, as `root`).
+The file has nine parts. Search for `PART 5`, for example, to jump to the queries.
 
 | # | Requirement | Where |
 |---|---|---|
-| 1 | 7+ tables in 3NF with constraints | 26 tables in `database.sql` |
-| 2 | 15+ rows in each main table | 15 to 64 rows in each main table |
-| 2 | 120+ rows in the largest log | `cold_readings`, 158 rows |
-| 3 | 12+ queries | Q1 to Q12 |
+| 1 | 7+ tables in 3NF with constraints | Part 1, 26 tables |
+| 2 | 15+ rows in each main table | Part 2, 15 to 64 rows in each main table |
+| 2 | 120+ rows in the largest log | Part 2, `cold_readings`, 158 rows |
+| 3 | 12+ queries | Part 5, Q1 to Q12 |
 | 3a | 3 joins of 4+ tables, with a LEFT JOIN | Q1, Q2, Q3, Q4 (LEFT JOIN in Q2 and Q3) |
 | 3b | 3 subqueries: correlated, IN or EXISTS | Q5 (IN), Q6 (correlated), Q7 (EXISTS), Q8 (NOT EXISTS) |
 | 3c | 3 GROUP BY, 2 with HAVING | Q9, Q10, Q12 (HAVING), Q11 |
 | 3d | ORDER BY in 3 queries | Q1 to Q4, Q6, Q9 to Q12 |
-| 4 | 3 views, one hiding sensitive data | `farmer_directory` (hides), `order_overview`, `district_supply` |
-| 4 | 2 users with GRANT and REVOKE | `agrihub_viewer`, `agrihub_manager` |
-| 5 | 3 indexes, one composite, with EXPLAIN | See "Indexes" below |
-| 6 | 4 triggers, BEFORE with SIGNAL, AFTER that logs | 5 triggers, see "Triggers" below |
+| 4 | 3 views, one hiding sensitive data | Part 3, `farmer_directory` (hides), `order_overview`, `district_supply` |
+| 4 | 2 users with GRANT and REVOKE | Part 6, `agrihub_viewer`, `agrihub_manager` |
+| 5 | 3 indexes, one composite, with EXPLAIN | Part 7, and "Indexes" below |
+| 6 | 4 triggers, BEFORE with SIGNAL, AFTER that logs | Part 4 (5 triggers), tests in Part 8 |
 
 ## 1. Tables and 3NF
 

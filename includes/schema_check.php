@@ -82,6 +82,9 @@ function setUpDatabase()
     global $pdo;
 
     $sql = file_get_contents(__DIR__ . '/../database/database.sql');
+    // The queries, database users and tests for the course are not needed by the website.
+    $sql = preg_replace('~/\* =+\s+PART 5: QUERIES.*~s', '', $sql);
+
     // Stay in the database config/db.php chose, whatever its name is.
     $sql = preg_replace('/^(CREATE DATABASE\b[^;]*|USE agrihub);/mi', '', $sql);
 

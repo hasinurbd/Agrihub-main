@@ -1,42 +1,31 @@
 /* =========================================================
-   AGRIHUB
-   Agriculture Supply Chain Management System
-   Master Database Setup (MySQL 8 / MariaDB 10.4+)
+   AGRIHUB: Agriculture Supply Chain Management System
+   The complete database in ONE file (MySQL 8 / MariaDB 10.4+)
 
-   Import order: run this whole file once (phpMyAdmin > Import,
-   or:  mysql -u root < database.sql ).
-   Re-running it is safe: tables use IF NOT EXISTS and sample
-   rows use INSERT IGNORE, so existing data is not duplicated.
+   HOW TO IMPORT
+   phpMyAdmin > Import > choose this file > Go   (as root)
+   Running it again is safe: tables use IF NOT EXISTS and sample
+   rows use INSERT IGNORE, so your own records are kept.
 
-   COURSE TOPICS COVERED
+   WHERE EACH PROJECT REQUIREMENT IS MET
+   Search for the words on the left (Ctrl+F).
    ---------------------------------------------------------
-   DDL   CREATE DATABASE / CREATE TABLE / IF NOT EXISTS
-         PRIMARY KEY, FOREIGN KEY (ON UPDATE CASCADE,
-         ON DELETE RESTRICT), UNIQUE, NOT NULL, DEFAULT,
-         CHECK, AUTO_INCREMENT, ENUM, DECIMAL, DATE,
-         DATETIME, TIMESTAMP, VARCHAR, INT UNSIGNED, TINYINT(1)
-         -> sections 1 to 18 below
-   DDL   ALTER TABLE (ADD / MODIFY / DROP COLUMN, RENAME,
-         DROP TABLE)  -> COURSE PRACTICE, part A
-   DML   INSERT / UPDATE / DELETE -> sample data + part B
-   DQL   SELECT, WHERE, LIKE, IN, BETWEEN, ORDER BY, LIMIT,
-         DISTINCT, aliases -> COURSE PRACTICE, part B
-   DQL   Joins (INNER, LEFT, CROSS) -> part C
-   DQL   GROUP BY, HAVING, COUNT/SUM/AVG/MIN/MAX -> part C
-   DQL   Subqueries (scalar, column with IN/ANY/ALL, row,
-         derived table, correlated) -> part D
-   DQL   Functions: CASE, IF, IFNULL, COALESCE, string,
-         numeric, date (DATE_FORMAT, DATEDIFF, YEAR, MONTH)
-         -> part E
+   PART 1  26 tables in 3NF: PRIMARY KEY, FOREIGN KEY, NOT NULL,
+           UNIQUE, CHECK, DEFAULT
+   PART 2  Sample data: 15 or more rows in each main table,
+           158 rows in the largest log (cold_readings)
+   PART 3  Three views, one hides phone, email and NID
+   PART 4  Five triggers: BEFORE with SIGNAL, AFTER that logs
+   PART 5  Queries Q1 to Q12
+           Q1-Q4   joins of 4 or more tables, INNER and LEFT
+           Q5-Q8   subqueries: IN, EXISTS, correlated
+           Q9-Q12  GROUP BY with aggregates, three with HAVING
+           ORDER BY in nine of the queries
+   PART 6  Two database users with GRANT and REVOKE
+   PART 7  Three indexes with EXPLAIN before and after
+   PART 8  Trigger tests, with the SIGNAL messages
+   PART 9  Extra course practice (ALTER, ANY/ALL, functions)
    ---------------------------------------------------------
-   Everything in part A creates and drops its own demo_ tables,
-   so running the course practice never changes AgriHub data.
-   ========================================================= */
-
-/* =========================================================
-   AGRIHUB
-   Agriculture Supply Chain Management System
-   Master Database Setup
 ========================================================= */
 
 SET NAMES utf8mb4;
@@ -49,7 +38,11 @@ USE agrihub;
 
 
 /* =========================================================
-   1. USERS
+   PART 1: TABLES
+========================================================= */
+
+/* =========================================================
+   TABLE 1: users
 ========================================================= */
 
 CREATE TABLE IF NOT EXISTS users (
@@ -68,12 +61,14 @@ CREATE TABLE IF NOT EXISTS users (
 
 
 /* =========================================================
-   2. DISTRICTS
+   TABLE 2: districts
+========================================================= */
+
+/* ---------------------------------------------------------
    The 64 districts of Bangladesh with their map position.
    Farmers, cold stores, products and orders point here, which
    is what places them on the 3D map.
-========================================================= */
-
+--------------------------------------------------------- */
 CREATE TABLE IF NOT EXISTS districts (
     id SMALLINT UNSIGNED NOT NULL,
     name VARCHAR(60) NOT NULL,
@@ -158,7 +153,7 @@ INSERT IGNORE INTO districts (id, name, name_bn, old_name, division, latitude, l
 
 
 /* =========================================================
-   3. FARMERS
+   TABLE 3: farmers
 ========================================================= */
 
 CREATE TABLE IF NOT EXISTS farmers (
@@ -186,7 +181,7 @@ CREATE TABLE IF NOT EXISTS farmers (
 
 
 /* =========================================================
-   4. CROPS
+   TABLE 4: crops
 ========================================================= */
 
 CREATE TABLE IF NOT EXISTS crops (
@@ -222,7 +217,7 @@ CREATE TABLE IF NOT EXISTS crops (
 
 
 /* =========================================================
-   5. HARVEST BATCHES
+   TABLE 5: harvest_batches
 ========================================================= */
 
 CREATE TABLE IF NOT EXISTS harvest_batches (
@@ -266,7 +261,7 @@ CREATE TABLE IF NOT EXISTS harvest_batches (
 
 
 /* =========================================================
-   6. QUALITY CHECKS
+   TABLE 6: quality_checks
 ========================================================= */
 
 CREATE TABLE IF NOT EXISTS quality_checks (
@@ -306,7 +301,7 @@ CREATE TABLE IF NOT EXISTS quality_checks (
 
 
 /* =========================================================
-   7. INVENTORY
+   TABLE 7: cold_stores
 ========================================================= */
 
 /* ---------------------------------------------------------
@@ -333,6 +328,10 @@ CREATE TABLE IF NOT EXISTS cold_stores (
     CONSTRAINT chk_cold_range CHECK (min_temp_c < max_temp_c)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+/* =========================================================
+   TABLE 8: cold_readings
+========================================================= */
+
 CREATE TABLE IF NOT EXISTS cold_readings (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     cold_store_id VARCHAR(10) NOT NULL,
@@ -343,6 +342,10 @@ CREATE TABLE IF NOT EXISTS cold_readings (
     CONSTRAINT fk_cold_readings_store FOREIGN KEY (cold_store_id)
         REFERENCES cold_stores (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+/* =========================================================
+   TABLE 9: products
+========================================================= */
 
 /* ---------------------------------------------------------
    PRODUCTS: what is on sale to buyers (one listing per lot).
@@ -375,6 +378,10 @@ CREATE TABLE IF NOT EXISTS products (
     CONSTRAINT chk_products_qty CHECK (quantity_available >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+/* =========================================================
+   TABLE 10: product_orders
+========================================================= */
+
 /* ---------------------------------------------------------
    PRODUCT ORDERS: placed by buyers from the cart.
    Each line keeps the name and price at the time of the order.
@@ -399,6 +406,10 @@ CREATE TABLE IF NOT EXISTS product_orders (
     CONSTRAINT chk_product_orders_total CHECK (total >= 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+/* =========================================================
+   TABLE 11: product_order_items
+========================================================= */
+
 CREATE TABLE IF NOT EXISTS product_order_items (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     order_id VARCHAR(10) NOT NULL,
@@ -414,6 +425,10 @@ CREATE TABLE IF NOT EXISTS product_order_items (
     CONSTRAINT fk_order_item_product FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE SET NULL,
     CONSTRAINT chk_order_items_qty CHECK (quantity > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+/* =========================================================
+   TABLE 12: inventory
+========================================================= */
 
 CREATE TABLE IF NOT EXISTS inventory (
     id VARCHAR(10) NOT NULL,
@@ -472,7 +487,7 @@ CREATE TABLE IF NOT EXISTS inventory (
 
 
 /* =========================================================
-   8. MARKET ORDERS
+   TABLE 13: market_orders
 ========================================================= */
 
 CREATE TABLE IF NOT EXISTS market_orders (
@@ -532,6 +547,10 @@ CREATE TABLE IF NOT EXISTS market_orders (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 
+/* =========================================================
+   TABLE 14: market_order_log
+========================================================= */
+
 /* ---------------------------------------------------------
    MARKET ORDER LOG: every status change of a market order.
    Filled only by the trigger trg_market_order_after_update.
@@ -550,7 +569,7 @@ CREATE TABLE IF NOT EXISTS market_order_log (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 /* =========================================================
-   9. VEHICLES
+   TABLE 15: vehicles
 ========================================================= */
 
 CREATE TABLE IF NOT EXISTS vehicles (
@@ -585,7 +604,7 @@ CREATE TABLE IF NOT EXISTS vehicles (
 
 
 /* =========================================================
-   10. DELIVERIES
+   TABLE 16: deliveries
 ========================================================= */
 
 CREATE TABLE IF NOT EXISTS deliveries (
@@ -627,7 +646,7 @@ CREATE TABLE IF NOT EXISTS deliveries (
 
 
 /* =========================================================
-   11. SUPER SHOP ORDERS
+   TABLE 17: retail_products
 ========================================================= */
 
 /* ---------------------------------------------------------
@@ -644,6 +663,10 @@ CREATE TABLE IF NOT EXISTS retail_products (
     CONSTRAINT fk_retail_crop FOREIGN KEY (crop_id) REFERENCES crops (id)
         ON UPDATE CASCADE ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+/* =========================================================
+   TABLE 18: super_shop_orders
+========================================================= */
 
 CREATE TABLE IF NOT EXISTS super_shop_orders (
     id VARCHAR(10) NOT NULL,
@@ -690,7 +713,7 @@ CREATE TABLE IF NOT EXISTS super_shop_orders (
 
 
 /* =========================================================
-   12. DEMAND FORECASTS
+   TABLE 19: demand_forecasts
 ========================================================= */
 
 CREATE TABLE IF NOT EXISTS demand_forecasts (
@@ -734,7 +757,7 @@ CREATE TABLE IF NOT EXISTS demand_forecasts (
 
 
 /* =========================================================
-   13. EQUIPMENT BOOKINGS
+   TABLE 20: equipment_bookings
 ========================================================= */
 
 CREATE TABLE IF NOT EXISTS equipment_bookings (
@@ -773,7 +796,7 @@ CREATE TABLE IF NOT EXISTS equipment_bookings (
 
 
 /* =========================================================
-   14. CONSULTATIONS
+   TABLE 21: consultations
 ========================================================= */
 
 CREATE TABLE IF NOT EXISTS consultations (
@@ -808,7 +831,7 @@ CREATE TABLE IF NOT EXISTS consultations (
 
 
 /* =========================================================
-   15. IOT DEVICES
+   TABLE 22: iot_devices
 ========================================================= */
 
 CREATE TABLE IF NOT EXISTS iot_devices (
@@ -871,7 +894,7 @@ CREATE TABLE IF NOT EXISTS iot_devices (
 
 
 /* =========================================================
-   16. IOT EVENT LOGS
+   TABLE 23: iot_event_logs
 ========================================================= */
 
 CREATE TABLE IF NOT EXISTS iot_event_logs (
@@ -904,7 +927,7 @@ CREATE TABLE IF NOT EXISTS iot_event_logs (
 
 
 /* =========================================================
-   17. NOTIFICATIONS
+   TABLE 24: notifications
 ========================================================= */
 
 CREATE TABLE IF NOT EXISTS notifications (
@@ -941,7 +964,7 @@ CREATE TABLE IF NOT EXISTS notifications (
 
 
 /* =========================================================
-   18. PRICE TRENDS
+   TABLE 25: price_trends
 ========================================================= */
 
 CREATE TABLE IF NOT EXISTS price_trends (
@@ -973,6 +996,29 @@ CREATE TABLE IF NOT EXISTS price_trends (
 
     CONSTRAINT chk_price_positive
         CHECK (price >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+
+/* =========================================================
+   TABLE 26: attachments
+========================================================= */
+
+/* ---------------------------------------------------------
+   ATTACHMENTS (pictures and PDFs linked to farmers, crops,
+   harvest batches and market orders). Files are stored in
+   storage/attachments; this table keeps their details.
+--------------------------------------------------------- */
+CREATE TABLE IF NOT EXISTS attachments (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    entity_type ENUM('farmer', 'crop', 'batch', 'order') NOT NULL,
+    entity_id VARCHAR(20) NOT NULL,
+    original_name VARCHAR(255) NOT NULL,
+    stored_name VARCHAR(100) NOT NULL,
+    mime_type VARCHAR(50) NOT NULL,
+    file_size INT UNSIGNED NOT NULL,
+    uploaded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    INDEX idx_attachments_entity (entity_type, entity_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 
@@ -1055,31 +1101,13 @@ PREPARE upgrade_step FROM @ddl; EXECUTE upgrade_step; DEALLOCATE PREPARE upgrade
 
 
 /* =========================================================
-   SEED DATA
+   PART 2: SAMPLE DATA
 ========================================================= */
 
 
 /* =========================================================
    FARMERS
 ========================================================= */
-
-/* ---------------------------------------------------------
-   ATTACHMENTS (pictures and PDFs linked to farmers, crops,
-   harvest batches and market orders). Files are stored in
-   storage/attachments; this table keeps their details.
---------------------------------------------------------- */
-CREATE TABLE IF NOT EXISTS attachments (
-    id INT UNSIGNED NOT NULL AUTO_INCREMENT,
-    entity_type ENUM('farmer', 'crop', 'batch', 'order') NOT NULL,
-    entity_id VARCHAR(20) NOT NULL,
-    original_name VARCHAR(255) NOT NULL,
-    stored_name VARCHAR(100) NOT NULL,
-    mime_type VARCHAR(50) NOT NULL,
-    file_size INT UNSIGNED NOT NULL,
-    uploaded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (id),
-    INDEX idx_attachments_entity (entity_type, entity_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 INSERT IGNORE INTO farmers
 (
@@ -2947,6 +2975,10 @@ WHERE id = 'VEH002' AND registration = 'CTG-BA-5678' AND capacity = 3.00;
 
 
 /* =========================================================
+   PART 3: VIEWS
+========================================================= */
+
+/* =========================================================
    VIEW: what each district supplies (used by the 3D map)
 ========================================================= */
 
@@ -2993,7 +3025,7 @@ LEFT JOIN vehicles v ON v.id = de.vehicle_id;
 
 
 /* =========================================================
-   TRIGGERS
+   PART 4: TRIGGERS
    Two BEFORE triggers refuse bad data with SIGNAL.
    Three AFTER triggers update or log in another table.
 ========================================================= */
@@ -3067,16 +3099,307 @@ END$$
 DELIMITER ;
 
 /* =========================================================
-   COURSE PRACTICE
-   Safe to run after the setup above. Parts A and E create and
-   drop their own demo_ tables. Parts B to D only read data.
+   PART 5: QUERIES
+   The website skips everything from here to the end of the file.
 ========================================================= */
 
-USE agrihub;
+/* ---------------------------------------------------------
+   A. JOINS OF 4 OR MORE TABLES
+--------------------------------------------------------- */
+
+-- Q1. Where did each delivered order come from? (6 tables, INNER JOIN)
+SELECT mo.id AS order_id, mo.buyer, c.name AS crop, f.name AS farmer,
+       d.name AS farm_district, mo.quantity, mo.amount
+FROM market_orders mo
+INNER JOIN inventory i ON i.id = mo.inventory_id
+INNER JOIN harvest_batches hb ON hb.id = i.batch_id
+INNER JOIN crops c ON c.id = hb.crop_id
+INNER JOIN farmers f ON f.id = c.farmer_id
+INNER JOIN districts d ON d.id = f.district_id
+WHERE mo.status = 'Delivered'
+ORDER BY mo.amount DESC;
+
+-- Q2. Every order with its vehicle and sensor, also when no vehicle is assigned yet.
+--     (4 tables, LEFT JOIN)
+SELECT mo.id AS order_id, mo.buyer, mo.status, v.registration, v.driver, iot.temperature
+FROM market_orders mo
+LEFT JOIN deliveries de ON de.order_id = mo.id
+LEFT JOIN vehicles v ON v.id = de.vehicle_id
+LEFT JOIN iot_devices iot ON iot.vehicle_id = v.id
+ORDER BY mo.order_date DESC;
+
+-- Q3. Every harvest batch with its check and storage, also when not checked yet.
+--     (6 tables, INNER and LEFT JOIN)
+SELECT hb.id AS batch, c.name AS crop, f.name AS farmer, hb.quantity,
+       qc.grade, i.available, cs.name AS cold_store
+FROM harvest_batches hb
+INNER JOIN crops c ON c.id = hb.crop_id
+INNER JOIN farmers f ON f.id = c.farmer_id
+LEFT JOIN quality_checks qc ON qc.batch_id = hb.id
+LEFT JOIN inventory i ON i.batch_id = hb.id
+LEFT JOIN cold_stores cs ON cs.id = i.cold_store_id
+ORDER BY hb.harvest_date DESC;
+
+-- Q4. What did each buyer order from the website? (4 tables, INNER JOIN)
+SELECT u.full_name, o.id AS order_id, p.title, oi.quantity, oi.unit_type, oi.unit_price
+FROM users u
+INNER JOIN product_orders o ON o.user_id = u.id
+INNER JOIN product_order_items oi ON oi.order_id = o.id
+INNER JOIN products p ON p.id = oi.product_id
+ORDER BY u.full_name, o.id;
 
 
 /* ---------------------------------------------------------
-   PART A: ALTER TABLE on a demo table (never touches real tables)
+   B. SUBQUERIES
+--------------------------------------------------------- */
+
+-- Q5. Farmers who have at least one approved batch. (IN)
+SELECT id, name
+FROM farmers
+WHERE id IN (
+    SELECT c.farmer_id
+    FROM crops c
+    INNER JOIN harvest_batches hb ON hb.crop_id = c.id
+    WHERE hb.qc_status = 'Approved'
+);
+
+-- Q6. Products that cost more than the average of their own category. (correlated)
+SELECT p.title, p.category, p.unit_price
+FROM products p
+WHERE p.unit_price > (
+    SELECT AVG(p2.unit_price)
+    FROM products p2
+    WHERE p2.category = p.category
+)
+ORDER BY p.category, p.unit_price DESC;
+
+-- Q7. Cold stores that were ever outside their temperature range. (correlated EXISTS)
+SELECT cs.id, cs.name, cs.min_temp_c, cs.max_temp_c
+FROM cold_stores cs
+WHERE EXISTS (
+    SELECT 1
+    FROM cold_readings r
+    WHERE r.cold_store_id = cs.id
+      AND (r.temperature_c < cs.min_temp_c OR r.temperature_c > cs.max_temp_c)
+);
+
+-- Q8. Farmers who have never booked equipment. (NOT EXISTS)
+SELECT f.id, f.name
+FROM farmers f
+WHERE NOT EXISTS (SELECT 1 FROM equipment_bookings eb WHERE eb.farmer_id = f.id);
+
+
+/* ---------------------------------------------------------
+   C. GROUP BY, AGGREGATES AND HAVING
+--------------------------------------------------------- */
+
+-- Q9. Crops that earned more than 200,000 taka from delivered orders. (HAVING)
+SELECT c.name AS crop, COUNT(*) AS orders, SUM(mo.quantity) AS tons, SUM(mo.amount) AS income
+FROM market_orders mo
+INNER JOIN inventory i ON i.id = mo.inventory_id
+INNER JOIN harvest_batches hb ON hb.id = i.batch_id
+INNER JOIN crops c ON c.id = hb.crop_id
+WHERE mo.status = 'Delivered'
+GROUP BY c.id, c.name
+HAVING SUM(mo.amount) > 200000
+ORDER BY income DESC;
+
+-- Q10. Cold stores with an average temperature above 5 C. (HAVING)
+SELECT cs.name, COUNT(*) AS readings, ROUND(AVG(r.temperature_c), 2) AS average_c,
+       MIN(r.temperature_c) AS lowest_c, MAX(r.temperature_c) AS highest_c
+FROM cold_stores cs
+INNER JOIN cold_readings r ON r.cold_store_id = cs.id
+GROUP BY cs.id, cs.name
+HAVING AVG(r.temperature_c) > 5
+ORDER BY average_c DESC;
+
+-- Q11. Price range of every crop.
+SELECT c.name AS crop, COUNT(*) AS months, MIN(pt.price) AS lowest, MAX(pt.price) AS highest,
+       ROUND(AVG(pt.price), 2) AS average
+FROM price_trends pt
+INNER JOIN crops c ON c.id = pt.crop_id
+GROUP BY c.id, c.name
+ORDER BY average DESC;
+
+-- Q12. Divisions with two or more active farmers. (HAVING)
+SELECT d.division, COUNT(*) AS farmers, SUM(f.land) AS acres
+FROM farmers f
+INNER JOIN districts d ON d.id = f.district_id
+WHERE f.status = 'active'
+GROUP BY d.division
+HAVING COUNT(*) >= 2
+ORDER BY acres DESC;
+
+
+/* ---------------------------------------------------------
+   VIEWS IN USE
+--------------------------------------------------------- */
+
+-- farmer_directory hides phone, email and NID, and inactive farmers.
+SELECT * FROM farmer_directory ORDER BY name;
+SELECT * FROM order_overview ORDER BY order_date DESC LIMIT 10;
+SELECT name, active_farmers, products_on_sale, cold_stores
+FROM district_supply
+WHERE active_farmers + products_on_sale + cold_stores > 0
+ORDER BY products_on_sale DESC, name;
+
+
+/* =========================================================
+   PART 6: DATABASE USERS, GRANT AND REVOKE
+   Needs root. The website does not use these two users. The
+   passwords are examples: change them before anyone else can
+   reach this MySQL server.
+========================================================= */
+
+CREATE USER IF NOT EXISTS 'agrihub_viewer'@'localhost' IDENTIFIED BY 'Viewer#2026';
+CREATE USER IF NOT EXISTS 'agrihub_manager'@'localhost' IDENTIFIED BY 'Manager#2026';
+
+-- The viewer sees only the views, so never a phone number or NID.
+GRANT SELECT ON agrihub.farmer_directory TO 'agrihub_viewer'@'localhost';
+GRANT SELECT ON agrihub.order_overview TO 'agrihub_viewer'@'localhost';
+
+-- The manager reads everything and works with orders.
+GRANT SELECT ON agrihub.* TO 'agrihub_manager'@'localhost';
+GRANT INSERT, UPDATE, DELETE ON agrihub.market_orders TO 'agrihub_manager'@'localhost';
+SHOW GRANTS FOR 'agrihub_manager'@'localhost';
+
+-- Orders must be cancelled, not deleted, so that right is taken back.
+REVOKE DELETE ON agrihub.market_orders FROM 'agrihub_manager'@'localhost';
+SHOW GRANTS FOR 'agrihub_manager'@'localhost';
+SHOW GRANTS FOR 'agrihub_viewer'@'localhost';
+
+
+/* =========================================================
+   PART 7: INDEXES WITH EXPLAIN
+   IGNORE INDEX shows the plan as if the index did not exist.
+   ALL reads the whole table, ref reads only matching rows.
+   Row numbers can differ a little on another computer.
+========================================================= */
+
+-- Refreshes the statistics that the optimizer uses to choose an index.
+ANALYZE TABLE cold_readings, market_orders, price_trends;
+
+-- Index 1, composite: cold_readings (cold_store_id, recorded_at)
+-- Why: the site shows the latest temperatures of one store.
+-- Before: type ALL, 158 rows, filesort.  After: type ref, 10 rows, no filesort.
+EXPLAIN SELECT recorded_at, temperature_c
+FROM cold_readings IGNORE INDEX (idx_cold_readings_store)
+WHERE cold_store_id = 'CS106' ORDER BY recorded_at DESC LIMIT 5;
+
+EXPLAIN SELECT recorded_at, temperature_c
+FROM cold_readings
+WHERE cold_store_id = 'CS106' ORDER BY recorded_at DESC LIMIT 5;
+
+-- Index 2, composite: market_orders (status, order_date)
+-- Why: staff look up the orders with one status, oldest first.
+-- Before: type ALL, 20 rows, filesort.   After: type ref, 4 rows, no filesort.
+EXPLAIN SELECT id, buyer, order_date
+FROM market_orders IGNORE INDEX (idx_market_orders_status_date)
+WHERE status = 'In Transit' ORDER BY order_date;
+
+EXPLAIN SELECT id, buyer, order_date
+FROM market_orders
+WHERE status = 'In Transit' ORDER BY order_date;
+
+-- Index 3: price_trends (price_date)
+-- Why: compares the prices of all crops in one month.
+-- Before: type ALL, 91 rows.             After: type ref, 8 rows.
+EXPLAIN SELECT crop_id, price
+FROM price_trends IGNORE INDEX (idx_price_date)
+WHERE price_date = '2026-12-01';
+
+EXPLAIN SELECT crop_id, price
+FROM price_trends
+WHERE price_date = '2026-12-01';
+
+
+/* =========================================================
+   PART 8: TRIGGER TESTS
+   The test rows are removed again by ROLLBACK.
+========================================================= */
+
+SELECT trigger_name, action_timing, event_manipulation, event_object_table
+FROM information_schema.triggers
+WHERE trigger_schema = DATABASE()
+ORDER BY event_object_table, action_timing;
+
+-- Tries to save two bad rows. The BEFORE triggers refuse them with SIGNAL.
+-- The procedure catches each error and shows it, so the import can go on.
+DROP PROCEDURE IF EXISTS test_signal_triggers;
+
+DELIMITER $$
+
+CREATE PROCEDURE test_signal_triggers()
+BEGIN
+    DECLARE message TEXT DEFAULT 'NOT REFUSED';
+
+    BEGIN
+        DECLARE CONTINUE HANDLER FOR SQLSTATE '45000'
+            GET DIAGNOSTICS CONDITION 1 message = MESSAGE_TEXT;
+        INSERT INTO market_orders (id, inventory_id, buyer, quantity, amount, order_date, status)
+        SELECT 'ORD9901', id, 'Test Buyer', available + 1, 1000, '2026-12-28', 'Pending'
+        FROM inventory ORDER BY id LIMIT 1;
+    END;
+    SELECT 'Order for too much stock' AS test, message AS error_message;
+
+    SET message = 'NOT REFUSED';
+    BEGIN
+        DECLARE CONTINUE HANDLER FOR SQLSTATE '45000'
+            GET DIAGNOSTICS CONDITION 1 message = MESSAGE_TEXT;
+        INSERT INTO quality_checks (id, batch_id, inspector, inspection_date, grade, moisture, result)
+        VALUES ('QC9901', 'HB9901', 'Test Inspector', '2026-11-30', 'A', 12.00, 'Approved');
+    END;
+    SELECT 'Check dated before the harvest' AS test, message AS error_message;
+END$$
+
+DELIMITER ;
+
+START TRANSACTION;
+
+-- A test batch, a test order and a test cold store.
+INSERT INTO harvest_batches (id, crop_id, harvest_date, quantity, location, qc_status, inventory_status)
+SELECT 'HB9901', id, '2026-12-01', 5.00, 'Test Depot', 'Pending', 'Awaiting QC' FROM crops ORDER BY id LIMIT 1;
+INSERT INTO market_orders (id, inventory_id, buyer, quantity, amount, order_date, status)
+SELECT 'ORD9902', id, 'Test Buyer', 0.10, 1000, '2026-12-28', 'Pending' FROM inventory ORDER BY available DESC LIMIT 1;
+INSERT INTO cold_stores (id, name, location, capacity_ton, min_temp_c, max_temp_c)
+VALUES ('CS9901', 'Test Cold Store', 'Dhaka', 10, 2.0, 5.0);
+
+-- BEFORE INSERT: both rows are refused.
+CALL test_signal_triggers();
+
+-- AFTER INSERT: the result of a quality check is copied to the batch.
+INSERT INTO quality_checks (id, batch_id, inspector, inspection_date, grade, moisture, result)
+VALUES ('QC9902', 'HB9901', 'Test Inspector', '2026-12-02', 'A', 12.00, 'Approved');
+SELECT id, qc_status, inventory_status FROM harvest_batches WHERE id = 'HB9901';
+
+-- AFTER UPDATE: the status change is written to market_order_log.
+UPDATE market_orders SET status = 'Processing' WHERE id = 'ORD9902';
+SELECT order_id, old_status, new_status, changed_by FROM market_order_log WHERE order_id = 'ORD9902';
+
+-- AFTER INSERT: a reading that is too warm adds a notification.
+INSERT INTO cold_readings (cold_store_id, temperature_c) VALUES ('CS9901', 11.5);
+SELECT title, message FROM notifications WHERE link = 'cold_store_details.php?id=CS9901';
+
+ROLLBACK;
+
+DROP PROCEDURE IF EXISTS test_signal_triggers;
+
+/* To show the raw error in class, run this statement alone. It must fail:
+
+INSERT INTO market_orders (id, inventory_id, buyer, quantity, amount, order_date, status)
+VALUES ('ORD9903', 'INV103', 'Test Buyer', 999, 1000, '2026-12-28', 'Pending');
+*/
+
+
+/* =========================================================
+   PART 9: COURSE PRACTICE
+   Safe to run after the setup above. Practice A creates and
+   drops its own demo_ tables. The others only read data.
+========================================================= */
+
+
+/* ---------------------------------------------------------
+   PRACTICE A: ALTER TABLE on a demo table (never touches real tables)
 --------------------------------------------------------- */
 
 DROP TABLE IF EXISTS demo_student;
@@ -3124,7 +3447,7 @@ DROP TABLE IF EXISTS demo_courses;
 
 
 /* ---------------------------------------------------------
-   PART B: SELECT, WHERE, LIKE, IN, BETWEEN, ORDER BY, LIMIT
+   PRACTICE B: SELECT, WHERE, LIKE, IN, BETWEEN, ORDER BY, LIMIT
 --------------------------------------------------------- */
 
 -- Farmers with 1 to 5 acres of land, biggest first
@@ -3152,7 +3475,7 @@ ORDER BY amount DESC;
 
 
 /* ---------------------------------------------------------
-   PART C: JOIN types, GROUP BY, HAVING, aggregates
+   PRACTICE C: JOIN types, GROUP BY, HAVING, aggregates
 --------------------------------------------------------- */
 
 -- INNER JOIN: each crop with its farmer
@@ -3191,7 +3514,7 @@ HAVING COUNT(c.id) >= 2;
 
 
 /* ---------------------------------------------------------
-   PART D: Subqueries
+   PRACTICE D: Subqueries
 --------------------------------------------------------- */
 
 -- Scalar subquery: farmer's land compared with the average
@@ -3231,7 +3554,7 @@ FROM crops c;
 
 
 /* ---------------------------------------------------------
-   PART E: Functions (CASE, IF, IFNULL, COALESCE, string, numeric, date)
+   PRACTICE E: Functions (CASE, IF, IFNULL, COALESCE, string, numeric, date)
 --------------------------------------------------------- */
 
 -- CASE: group farmers by land size
