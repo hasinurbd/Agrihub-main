@@ -179,6 +179,8 @@ html[lang="bn"] .hero h1, html[lang="bn"] h2 { line-height: 1.3; letter-spacing:
 .feature-pause:hover { background: #000; }
 .feature-pause svg { width: 18px; fill: currentColor; }
 
+.photo-credit { margin-top: 14px; font-size: 13px; color: var(--muted); text-align: right; }
+
 /* The small demos on the pictures */
 .demo { position: absolute; left: 24px; bottom: 24px; width: min(360px, calc(100% - 48px)); padding: 16px 20px 15px; border-radius: 12px; background: var(--page); color: var(--ink); font-size: 15px; line-height: 1.4; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35); }
 .is-on .demo { animation: feature-in 0.6s 0.5s both; }
@@ -337,8 +339,9 @@ body.theme-dark .cart-remove { color: #ff9b8a; }
     .nav .btn { padding: 7px 11px 6px; font-size: 15px; }
     .produce { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px 14px; }
     .lot h3 { font-size: 16px; }
-    .features.is-live { padding-top: 330px; min-height: 790px; }
-    .is-live figure { height: 320px; }
+    .features.is-live { padding-top: 380px; min-height: 840px; }
+    .is-live figure { height: 370px; background: var(--field); }
+    .is-live .feature img { height: 270px; }
     .demo { left: 12px; bottom: 12px; width: calc(100% - 24px); padding: 12px 16px; }
 }
 

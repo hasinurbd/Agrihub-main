@@ -114,9 +114,9 @@ $districtCount = count(array_unique(array_filter(array_column($products, 'distri
         <div class="features" id="featureStage">
             <div class="feature">
                 <figure>
-                    <img src="assets/photos/farm.webp" alt="" width="1200" height="800">
+                    <img src="assets/photos/farm.webp?v=2" alt="Workers drying red chillies in Bogura, seen from above" width="1200" height="800">
                     <div class="demo demo-farm" aria-hidden="true">
-                        <b><?= t('Potato, Bogura') ?></b>
+                        <b><?= t('Chilli, Bogura') ?></b>
                         <ol>
                             <li><?= t('Planting') ?></li>
                             <li><?= t('Growing') ?></li>
@@ -133,7 +133,7 @@ $districtCount = count(array_unique(array_filter(array_column($products, 'distri
             </div>
             <div class="feature">
                 <figure>
-                    <img src="assets/photos/store.webp" alt="" width="1200" height="800">
+                    <img src="assets/photos/store.webp?v=2" alt="A trader sorting potatoes beside full sacks in Kawran Bazar, Dhaka" width="1200" height="800">
                     <div class="demo demo-store" aria-hidden="true">
                         <b><?= t('Cold store, Munshiganj') ?></b>
                         <span class="demo-temp"><i><?= tr('4 °C', '৪ °সে') ?></i><i><?= tr('9 °C', '৯ °সে') ?></i></span>
@@ -150,7 +150,7 @@ $districtCount = count(array_unique(array_filter(array_column($products, 'distri
             </div>
             <div class="feature">
                 <figure>
-                    <img src="assets/photos/road.webp" alt="" width="1200" height="800">
+                    <img src="assets/photos/road.webp?v=2" alt="A yellow painted truck near Dhaka" width="1200" height="800">
                     <div class="demo demo-road" aria-hidden="true">
                         <span class="demo-ends"><b><?= t('Bogura') ?></b><b><?= t('Dhaka') ?></b></span>
                         <span class="demo-lane"><span><?= icon('truck', 26) ?></span></span>
@@ -166,6 +166,12 @@ $districtCount = count(array_unique(array_filter(array_column($products, 'distri
             </div>
             <button type="button" class="feature-pause" id="featurePause" hidden></button>
         </div>
+        <p class="photo-credit"><?= t('Photos:') ?>
+            <a href="https://commons.wikimedia.org/wiki/File:Havesting_red_chilies_37.jpg">Azimronnie</a>,
+            <a href="https://commons.wikimedia.org/wiki/File:Kawran_Bazar_market_126.jpg">Wasiul Bahar</a>
+            (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>),
+            <a href="https://commons.wikimedia.org/wiki/File:Bangladeshi_truck_Near_Dhaka.jpg">Gary Todd</a>
+        </p>
     </div>
 </section>
 

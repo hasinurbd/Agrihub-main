@@ -53,8 +53,8 @@ function money($amount)
     <link rel="icon" type="image/png" href="assets/images/agrihub-logo.png">
     <link rel="stylesheet" href="assets/css/fonts.css?v=1">
     <link rel="stylesheet" href="assets/map/agri-map.css?v=4">
-    <link rel="stylesheet" href="assets/css/home.css?v=7">
-    <script src="assets/js/home.js?v=5" defer></script>
+    <link rel="stylesheet" href="assets/css/home.css?v=8">
+    <script src="assets/js/home.js?v=6" defer></script>
 </head>
 <body>
 <script>if (localStorage.getItem("agrihub_theme") === "dark") document.body.classList.add("theme-dark");</script>

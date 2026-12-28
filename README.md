@@ -127,6 +127,14 @@ The home and IoT pages show a 3D map of Bangladesh built from the database.
 - `assets/map/agri-map.js` draws the map. It works without internet, and shows a flat map if the browser has no WebGL.
 - A record appears on the map when it has a district, so end each location with a district name, such as `Sadar, Bogura`.
 
+## 📷 Photos
+
+The three photos in the Features section were taken in Bangladesh and come from Wikimedia Commons. They were made smaller.
+
+- `farm.webp`: [chilli workers in Bogura](https://commons.wikimedia.org/wiki/File:Havesting_red_chilies_37.jpg) by Azimronnie, CC BY-SA 4.0
+- `store.webp`: [Kawran Bazar market](https://commons.wikimedia.org/wiki/File:Kawran_Bazar_market_126.jpg) by Wasiul Bahar, CC BY-SA 4.0
+- `road.webp`: [truck near Dhaka](https://commons.wikimedia.org/wiki/File:Bangladeshi_truck_Near_Dhaka.jpg) by Gary Todd, CC0
+
 ## 🔐 Security and Data Integrity
 
 The project includes:

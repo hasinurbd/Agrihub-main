@@ -57,7 +57,7 @@
         "Assign a vehicle and driver to each order": "প্রতিটি অর্ডারে গাড়ি ও চালক ঠিক করুন",
         "See vehicles and open orders on the 3D map": "থ্রিডি মানচিত্রে গাড়ি ও চলমান অর্ডার দেখুন",
         "Watch speed and cargo temperature": "গতি ও পণ্যের তাপমাত্রা দেখুন",
-        "Potato, Bogura": "আলু, বগুড়া", "Planting": "রোপণ", "Growing": "বৃদ্ধি", "Harvest": "ফসল তোলা",
+        "Chilli, Bogura": "মরিচ, বগুড়া", "Photos:": "ছবি:", "Planting": "রোপণ", "Growing": "বৃদ্ধি", "Harvest": "ফসল তোলা",
         "Cold store, Munshiganj": "হিমাগার, মুন্সিগঞ্জ", "Too warm. Alert sent.": "তাপমাত্রা বেশি। সতর্কতা পাঠানো হয়েছে।",
         "Bogura": "বগুড়া", "Dhaka": "ঢাকা", "On the way": "পথে আছে",
         "Talk to us": "আমাদের সঙ্গে কথা বলুন",
