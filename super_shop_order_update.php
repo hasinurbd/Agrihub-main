@@ -1,277 +1,57 @@
 <?php
 
 require_once __DIR__ . '/includes/auth_check.php';
-require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/helpers.php';
 require_once __DIR__ . '/includes/super_shop_data.php';
 
 $id = trim($_GET['id'] ?? $_POST['id'] ?? '');
+$order = $id !== '' ? findSuperShopOrderById($id) : null;
 
-$order = findSuperShopOrderById($id);
-
-if (!$order) {
-    header('Location: super_shop_orders.php');
-    exit;
-}
-
-if ($order['status'] === 'Cancelled') {
-    header('Location: super_shop_orders.php');
-    exit;
+if (!$order || in_array($order['status'], ['Delivered', 'Cancelled'], true)) {
+    redirect('super_shop_orders.php');
 }
 
 $error = '';
 
-
-/*
-|--------------------------------------------------------------------------
-| Update Order Status
-|--------------------------------------------------------------------------
-*/
-
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    list($ok, $message) = updateSuperShopStatus($id, trim($_POST['status'] ?? ''));
 
-    $status = trim($_POST['status'] ?? '');
-
-    $allowedStatuses = [
-        'Pending',
-        'Processing',
-        'Delivered'
-    ];
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | Validate Status
-    |--------------------------------------------------------------------------
-    */
-
-    if (!in_array($status, $allowedStatuses, true)) {
-
-        $error = 'Please select a valid order status.';
-
-    } else {
-
-        try {
-
-            $pdo->beginTransaction();
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | Lock Order
-            |--------------------------------------------------------------------------
-            */
-
-            $stmt = $pdo->prepare("
-                SELECT
-                    id,
-                    status
-                FROM super_shop_orders
-                WHERE id = ?
-                LIMIT 1
-                FOR UPDATE
-            ");
-
-            $stmt->execute([$id]);
-
-            $lockedOrder = $stmt->fetch();
-
-            if (!$lockedOrder) {
-                throw new Exception('Order not found.');
-            }
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | Do Not Update Cancelled Order
-            |--------------------------------------------------------------------------
-            */
-
-            if ($lockedOrder['status'] === 'Cancelled') {
-
-                $pdo->rollBack();
-
-                header(
-                    'Location: super_shop_orders.php?error=cancelled'
-                );
-
-                exit;
-            }
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | Update MySQL
-            |--------------------------------------------------------------------------
-            */
-
-            $stmt = $pdo->prepare("
-                UPDATE super_shop_orders
-                SET status = ?
-                WHERE id = ?
-            ");
-
-            $stmt->execute([
-                $status,
-                $id
-            ]);
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | Commit
-            |--------------------------------------------------------------------------
-            */
-
-            $pdo->commit();
-
-
-            header(
-                'Location: super_shop_orders.php?success=updated'
-            );
-
-            exit;
-
-        } catch (Throwable $e) {
-
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
-            }
-
-            $error =
-                'Unable to update the order. Please try again.';
-        }
+    if ($ok) {
+        redirect('super_shop_orders.php?success=updated');
     }
-
-
-    /*
-    |--------------------------------------------------------------------------
-    | Keep Selected Status After Error
-    |--------------------------------------------------------------------------
-    */
-
-    $order['status'] = $status;
+    $error = $message;
 }
 
-
-$pageTitle = 'Update Super Shop Order';
-
-$pageSubtitle =
-    $order['id'] . ' — ' . $order['shop'];
+$pageTitle = 'Update Order';
+$pageSubtitle = $order['id'] . ' — ' . $order['shop'];
 
 require_once __DIR__ . '/includes/header.php';
-
 ?>
-
-<div class="details-top-actions">
-
-    <a
-        href="super_shop_order_details.php?id=<?= urlencode($order['id']) ?>"
-        class="btn btn-light"
-    >
-        ← Back
-    </a>
-
-</div>
-
 
 <?php if ($error !== ''): ?>
-
-    <div class="flash-message flash-error">
-        <?= htmlspecialchars($error) ?>
-    </div>
-
+    <div class="flash-message flash-error"><?= e($error) ?></div>
 <?php endif; ?>
 
+<div class="card edit-form-card">
+    <form method="POST" action="super_shop_order_update.php">
+        <input type="hidden" name="id" value="<?= e($id) ?>">
 
-<div class="app-card edit-form-card">
-
-    <div class="card-header">
-
-        <div>
-
-            <h3>Update Order Status</h3>
-
-            <span class="card-subtitle">
-                <?= htmlspecialchars($order['product']) ?>
-            </span>
-
+        <div class="form-group">
+            <label>Status</label>
+            <select name="status" required>
+                <?php foreach (['Pending', 'Processing', 'Delivered'] as $status): ?>
+                    <option value="<?= e($status) ?>" <?= $order['status'] === $status ? 'selected' : '' ?>>
+                        <?= e($status) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
         </div>
 
-    </div>
-
-
-    <div class="card-body">
-
-        <form method="POST">
-
-            <input
-                type="hidden"
-                name="id"
-                value="<?= htmlspecialchars($order['id']) ?>"
-            >
-
-
-            <div class="app-form-group">
-
-                <label>Status</label>
-
-                <select
-                    name="status"
-                    class="app-select"
-                    required
-                >
-
-                    <?php
-                    $statuses = [
-                        'Pending',
-                        'Processing',
-                        'Delivered'
-                    ];
-                    ?>
-
-                    <?php foreach ($statuses as $status): ?>
-
-                        <option
-                            value="<?= htmlspecialchars($status) ?>"
-                            <?= $order['status'] === $status
-                                ? 'selected'
-                                : '' ?>
-                        >
-                            <?= htmlspecialchars($status) ?>
-                        </option>
-
-                    <?php endforeach; ?>
-
-                </select>
-
-            </div>
-
-
-            <div class="form-actions">
-
-                <a
-                    href="super_shop_order_details.php?id=<?= urlencode($order['id']) ?>"
-                    class="btn btn-light"
-                >
-                    Cancel
-                </a>
-
-                <button
-                    type="submit"
-                    class="btn btn-primary"
-                >
-                    Save Changes
-                </button>
-
-            </div>
-
-        </form>
-
-    </div>
-
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Save status</button>
+            <a class="btn btn-light" href="super_shop_order_details.php?id=<?= urlencode($id) ?>">Cancel</a>
+        </div>
+    </form>
 </div>
 
-
-<?php
-require_once __DIR__ . '/includes/footer.php';
-?>
+<?php require_once __DIR__ . '/includes/footer.php'; ?>

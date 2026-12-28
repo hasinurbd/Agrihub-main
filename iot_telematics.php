@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/includes/auth_check.php';
 require_once __DIR__ . '/includes/iot_data.php';
+require_once __DIR__ . '/includes/map_box.php';
 
 $devices = getAllIoTDevices();
 $events = getIoTEventLog();
@@ -14,6 +15,11 @@ if ($selectedVehicle !== '' && !findIoTByVehicle($selectedVehicle)) {
 
 $pageTitle = 'IoT Telematics';
 $pageSubtitle = 'Live vehicle monitoring and sensor telemetry';
+$pageHasMap = true;
+
+$moving = count(array_filter($devices, function ($d) { return $d['active'] && $d['speed'] > 0; }));
+$enginesOn = count(array_filter($devices, function ($d) { return $d['engine'] === 'On'; }));
+$activeDeliveries = (int) $pdo->query("SELECT COUNT(*) FROM deliveries WHERE status = 'In Transit'")->fetchColumn();
 
 require_once __DIR__ . '/includes/header.php';
 
@@ -52,23 +58,26 @@ require_once __DIR__ . '/includes/header.php';
 
     <div class="iot-summary-card">
         <span>Vehicles Moving</span>
-        <strong id="movingVehicleCount">1</strong>
-        <small>Engine on & moving</small>
+        <strong id="movingVehicleCount"><?= $moving ?></strong>
+        <small>Engine on and moving</small>
     </div>
 
     <div class="iot-summary-card">
         <span>Engines On</span>
-        <strong id="engineOnCount">1</strong>
+        <strong id="engineOnCount"><?= $enginesOn ?></strong>
         <small>Currently running</small>
     </div>
 
     <div class="iot-summary-card">
         <span>Active Deliveries</span>
-        <strong>1</strong>
+        <strong><?= $activeDeliveries ?></strong>
         <small>Live delivery tracking</small>
     </div>
 
 </div>
+
+
+<?= mapBox(['class' => 'map-page', 'ops' => true]) ?>
 
 
 <div class="iot-device-grid">

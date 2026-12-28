@@ -1,144 +1,45 @@
 <?php
 
 require_once __DIR__ . '/includes/auth_check.php';
+require_once __DIR__ . '/includes/helpers.php';
 require_once __DIR__ . '/includes/super_shop_data.php';
 
 $id = trim($_GET['id'] ?? '');
-
-$order = findSuperShopOrderById($id);
+$order = $id !== '' ? findSuperShopOrderById($id) : null;
 
 if (!$order) {
-    header('Location: super_shop_orders.php');
-    exit;
+    redirect('super_shop_orders.php');
 }
 
-$pageTitle = 'Super Shop Order';
-$pageSubtitle = $order['id'] . ' — ' . $order['shop'];
+$pageTitle = 'Super Shop Order: ' . $order['id'];
+$pageSubtitle = $order['shop'] . ' — ' . $order['product'];
 
 require_once __DIR__ . '/includes/header.php';
-
 ?>
 
 <div class="details-top-actions">
-
-    <a
-        href="super_shop_orders.php"
-        class="btn btn-light"
-    >
-        ← Back to Orders
-    </a>
-
-
-    <?php if (
-        !in_array(
-            $order['status'],
-            ['Delivered', 'Cancelled'],
-            true
-        )
-    ): ?>
-
-        <div class="detail-action-group">
-
-            <a
-                href="super_shop_order_update.php?id=<?= urlencode($order['id']) ?>"
-                class="btn btn-primary"
-            >
-                Update Status
-            </a>
-
-            <a
-                href="super_shop_order_cancel.php?id=<?= urlencode($order['id']) ?>"
-                class="btn btn-light"
-                data-confirm="Cancel this super shop order?"
-            >
-                Cancel Order
-            </a>
-
-        </div>
-
+    <a class="btn btn-light" href="super_shop_orders.php">← Back</a>
+    <?php if (!in_array($order['status'], ['Delivered', 'Cancelled'], true)): ?>
+        <a class="btn btn-primary" href="super_shop_order_update.php?id=<?= urlencode($id) ?>">Update status</a>
+        <a class="btn btn-danger" href="super_shop_order_cancel.php?id=<?= urlencode($id) ?>"
+           data-confirm="Cancel order <?= e($id) ?>?">Cancel order</a>
     <?php endif; ?>
-
 </div>
 
-
-<div class="app-card details-section">
-
-    <div class="card-header">
-        <h3>Order Information</h3>
+<div class="card details-section">
+    <h3>Order information</h3>
+    <div class="detail-grid">
+        <div class="detail-item"><span class="detail-label">Order ID</span><span><?= e($order['id']) ?></span></div>
+        <div class="detail-item"><span class="detail-label">Super shop</span><span><?= e($order['shop']) ?></span></div>
+        <div class="detail-item"><span class="detail-label">Product</span><span><?= e($order['product']) ?></span></div>
+        <div class="detail-item"><span class="detail-label">Crop</span>
+            <a href="crop_details.php?id=<?= urlencode($order['crop_id']) ?>"><?= e($order['crop']) ?></a></div>
+        <div class="detail-item"><span class="detail-label">Quantity</span><span><?= e($order['quantity']) ?> <?= e($order['unit']) ?></span></div>
+        <div class="detail-item"><span class="detail-label">Order date</span><span><?= e($order['order_date']) ?></span></div>
+        <div class="detail-item"><span class="detail-label">Delivery date</span><span><?= e($order['delivery_date'] ?? '—') ?></span></div>
+        <div class="detail-item"><span class="detail-label">Status</span>
+            <span class="status-badge <?= superShopStatusClass($order['status']) ?>"><?= e($order['status']) ?></span></div>
     </div>
-
-
-    <div class="card-body">
-
-        <div class="info-grid">
-
-            <div class="info-item">
-                <span>Order ID</span>
-                <strong><?= htmlspecialchars($order['id']) ?></strong>
-            </div>
-
-            <div class="info-item">
-                <span>Super Shop</span>
-                <strong><?= htmlspecialchars($order['shop']) ?></strong>
-            </div>
-
-            <div class="info-item">
-                <span>Product</span>
-                <strong><?= htmlspecialchars($order['product']) ?></strong>
-            </div>
-
-            <div class="info-item">
-                <span>Crop</span>
-                <strong><?= htmlspecialchars($order['crop']) ?></strong>
-            </div>
-
-            <div class="info-item">
-                <span>Quantity</span>
-
-                <strong>
-                    <?= number_format((float) $order['quantity']) ?>
-                    <?= htmlspecialchars($order['unit']) ?>
-                </strong>
-            </div>
-
-            <div class="info-item">
-                <span>Order Date</span>
-                <strong><?= htmlspecialchars($order['order_date']) ?></strong>
-            </div>
-
-            <div class="info-item">
-                <span>Delivery Date</span>
-                <strong><?= htmlspecialchars($order['delivery_date']) ?></strong>
-            </div>
-
-            <div class="info-item">
-                <span>Status</span>
-
-                <?php
-                $statusClass = 'status-warning';
-
-                if ($order['status'] === 'Delivered') {
-                    $statusClass = 'status-success';
-                } elseif ($order['status'] === 'Processing') {
-                    $statusClass = 'status-info';
-                } elseif ($order['status'] === 'Cancelled') {
-                    $statusClass = 'status-danger';
-                }
-                ?>
-
-                <span class="status-badge <?= $statusClass ?>">
-                    <?= htmlspecialchars($order['status']) ?>
-                </span>
-
-            </div>
-
-        </div>
-
-    </div>
-
 </div>
 
-
-<?php
-require_once __DIR__ . '/includes/footer.php';
-?>
+<?php require_once __DIR__ . '/includes/footer.php'; ?>

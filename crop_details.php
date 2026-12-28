@@ -187,6 +187,10 @@ $updated = isset($_GET['updated']);
 </div>
 
 
-<?php
+$attachEntityType = 'crop';
+$attachEntityId = $crop['id'];
+$attachReturn = 'crop_details.php?id=' . urlencode($crop['id']);
+require __DIR__ . '/includes/attachments_panel.php';
+
 require_once __DIR__ . '/includes/footer.php';
 ?>

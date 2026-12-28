@@ -9,7 +9,7 @@ function getAdminProfile()
 
     $profile = [
         'name' => 'Admin User',
-        'role' => 'Administrator',
+        'role' => 'User',
         'email' => '',
         'phone' => '',
         'location' => 'AgriHub HQ',
@@ -71,7 +71,7 @@ function getAdminProfile()
         $user['location'] ?? 'AgriHub HQ';
 
     $profile['role'] =
-        $user['role'] ?? 'Administrator';
+        $user['role'] ?? 'User';
 
 
     /*

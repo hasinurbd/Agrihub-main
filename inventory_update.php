@@ -1,301 +1,92 @@
 <?php
 
 require_once __DIR__ . '/includes/auth_check.php';
-require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/helpers.php';
 require_once __DIR__ . '/includes/inventory_data.php';
+require_once __DIR__ . '/includes/cold_store_data.php';
 
 $id = trim($_GET['id'] ?? $_POST['id'] ?? '');
-
-$item = findInventoryById($id);
+$item = $id !== '' ? findInventoryById($id) : null;
 
 if (!$item) {
-    header('Location: inventory.php');
-    exit;
+    redirect('inventory.php');
 }
 
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    list($data, $error) = validateInventoryUpdate($_POST, $item);
 
-    $available = trim($_POST['available'] ?? '');
-    $reserved = trim($_POST['reserved'] ?? '');
-    $location = trim($_POST['location'] ?? '');
-    $threshold = trim($_POST['threshold'] ?? '');
-
-    /*
-    |--------------------------------------------------------------------------
-    | Required fields
-    |--------------------------------------------------------------------------
-    */
-
-    if (
-        $available === '' ||
-        $reserved === '' ||
-        $location === '' ||
-        $threshold === ''
-    ) {
-
-        $error = 'Please complete all required fields.';
-
-    /*
-    |--------------------------------------------------------------------------
-    | Numeric validation
-    |--------------------------------------------------------------------------
-    */
-
-    } elseif (
-        !is_numeric($available) ||
-        !is_numeric($reserved) ||
-        !is_numeric($threshold)
-    ) {
-
-        $error = 'Stock values must be valid numbers.';
-
-    } elseif (
-        (float) $available < 0 ||
-        (float) $reserved < 0 ||
-        (float) $threshold < 0
-    ) {
-
-        $error = 'Stock values cannot be negative.';
-
-    /*
-    |--------------------------------------------------------------------------
-    | Inventory balance validation
-    |--------------------------------------------------------------------------
-    */
-
-    } elseif (
-        ((float) $available + (float) $reserved) >
-        (float) $item['total']
-    ) {
-
-        $error =
-            'Available + reserved stock cannot exceed total stock.';
-
-    } else {
-
-        $availableNumber = (float) $available;
-        $reservedNumber = (float) $reserved;
-        $thresholdNumber = (float) $threshold;
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | Automatically calculate inventory status
-        |--------------------------------------------------------------------------
-        */
-
-        if ($availableNumber <= 0) {
-
-            $status = 'Out of Stock';
-
-        } elseif ($reservedNumber > 0) {
-
-            $status = 'Partially Reserved';
-
-        } else {
-
-            $status = 'Available';
+    if ($error === '') {
+        if (saveInventoryUpdate($id, $data)) {
+            redirect('inventory.php?success=updated');
         }
-
-
-        /*
-        |--------------------------------------------------------------------------
-        | Update MySQL
-        |--------------------------------------------------------------------------
-        */
-
-        try {
-
-            $stmt = $pdo->prepare("
-                UPDATE inventory
-
-                SET
-                    available = ?,
-                    reserved = ?,
-                    location = ?,
-                    threshold = ?,
-                    status = ?
-
-                WHERE id = ?
-            ");
-
-            $stmt->execute([
-                $availableNumber,
-                $reservedNumber,
-                $location,
-                $thresholdNumber,
-                $status,
-                $id
-            ]);
-
-            header(
-                'Location: inventory.php?success=updated'
-            );
-
-            exit;
-
-        } catch (PDOException $e) {
-
-            $error =
-                'Unable to update inventory. Please try again.';
-        }
+        $error = 'Unable to update inventory. Please try again.';
     }
-}
 
+    $values = $_POST;
+} else {
+    $values = [
+        'available' => $item['available'],
+        'reserved'  => $item['reserved'],
+        'location'  => $item['location'],
+        'threshold' => $item['threshold'],
+        'cold_store_id' => $item['cold_store_id'] ?? '',
+    ];
+}
+$coldStores = getAllColdStores();
 
 $pageTitle = 'Update Inventory';
-$pageSubtitle = $item['id'] . ' — ' . $item['crop'];
+$pageSubtitle = $item['id'] . ' — ' . $item['crop'] . ' (total ' . $item['total'] . ' ton)';
 
 require_once __DIR__ . '/includes/header.php';
-
 ?>
-
-<div class="details-top-actions">
-
-    <a
-        href="inventory_details.php?id=<?= urlencode($item['id']) ?>"
-        class="btn btn-light"
-    >
-        ← Back
-    </a>
-
-</div>
-
 
 <?php if ($error !== ''): ?>
-
-    <div class="flash-message flash-error">
-        <?= htmlspecialchars($error) ?>
-    </div>
-
+    <div class="flash-message flash-error"><?= e($error) ?></div>
 <?php endif; ?>
 
+<div class="card edit-form-card">
+    <form method="POST" action="inventory_update.php">
+        <input type="hidden" name="id" value="<?= e($id) ?>">
 
-<div class="app-card edit-form-card">
-
-    <div class="card-header">
-
-        <div>
-            <h3>Update Stock</h3>
-
-            <span class="card-subtitle">
-                Total stock:
-                <?= number_format((float) $item['total'], 1) ?>
-                ton
-            </span>
+        <div class="form-grid-2">
+            <div class="form-group">
+                <label>Available (ton)</label>
+                <input type="number" name="available" step="0.01" min="0" value="<?= e($values['available']) ?>" required>
+            </div>
+            <div class="form-group">
+                <label>Reserved (ton)</label>
+                <input type="number" name="reserved" step="0.01" min="0" value="<?= e($values['reserved']) ?>" required>
+            </div>
+            <div class="form-group">
+                <label>Warehouse / location</label>
+                <input type="text" name="location" value="<?= e($values['location']) ?>" required>
+            </div>
+            <div class="form-group">
+                <label>Kept in cold store</label>
+                <select name="cold_store_id">
+                    <option value="">Not in a cold store (ambient)</option>
+                    <?php foreach ($coldStores as $cs): ?>
+                        <option value="<?= e($cs['id']) ?>" <?= ($values['cold_store_id'] ?? '') === $cs['id'] ? 'selected' : '' ?>>
+                            <?= e($cs['name']) ?> (<?= e($cs['min_temp_c']) ?> to <?= e($cs['max_temp_c']) ?> °C)
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Low-stock threshold (ton)</label>
+                <input type="number" name="threshold" step="0.01" min="0" value="<?= e($values['threshold']) ?>" required>
+            </div>
         </div>
 
-    </div>
+        <p class="form-help">Available + reserved cannot be more than the total stock (<?= e($item['total']) ?> ton).</p>
 
-
-    <div class="card-body">
-
-        <form method="POST">
-
-            <input
-                type="hidden"
-                name="id"
-                value="<?= htmlspecialchars($item['id']) ?>"
-            >
-
-
-            <div class="form-grid-2">
-
-                <div class="app-form-group">
-
-                    <label>Available Stock (ton)</label>
-
-                    <input
-                        type="number"
-                        name="available"
-                        class="app-input"
-                        min="0"
-                        step="0.1"
-                        value="<?= htmlspecialchars((string) $item['available']) ?>"
-                        required
-                    >
-
-                </div>
-
-
-                <div class="app-form-group">
-
-                    <label>Reserved Stock (ton)</label>
-
-                    <input
-                        type="number"
-                        name="reserved"
-                        class="app-input"
-                        min="0"
-                        step="0.1"
-                        value="<?= htmlspecialchars((string) $item['reserved']) ?>"
-                        required
-                    >
-
-                </div>
-
-            </div>
-
-
-            <div class="app-form-group">
-
-                <label>Warehouse / Location</label>
-
-                <input
-                    type="text"
-                    name="location"
-                    class="app-input"
-                    value="<?= htmlspecialchars($item['location']) ?>"
-                    required
-                >
-
-            </div>
-
-
-            <div class="app-form-group">
-
-                <label>Low Stock Threshold (ton)</label>
-
-                <input
-                    type="number"
-                    name="threshold"
-                    class="app-input"
-                    min="0"
-                    step="0.1"
-                    value="<?= htmlspecialchars((string) $item['threshold']) ?>"
-                    required
-                >
-
-            </div>
-
-
-            <div class="form-actions">
-
-                <a
-                    href="inventory_details.php?id=<?= urlencode($item['id']) ?>"
-                    class="btn btn-light"
-                >
-                    Cancel
-                </a>
-
-                <button
-                    type="submit"
-                    class="btn btn-primary"
-                >
-                    Save Changes
-                </button>
-
-            </div>
-
-        </form>
-
-    </div>
-
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Save changes</button>
+            <a class="btn btn-light" href="inventory.php">Cancel</a>
+        </div>
+    </form>
 </div>
 
-
-<?php
-require_once __DIR__ . '/includes/footer.php';
-?>
+<?php require_once __DIR__ . '/includes/footer.php'; ?>

@@ -1,0 +1,23 @@
+AGRIHUB UPDATE - HOW TO UPDATE AN EXISTING INSTALLATION
+=======================================================
+
+1. Copy this new "Agrihub" folder into C:\xampp\htdocs\ and replace the old files.
+   Keep your own config\db.php (the file with your database login).
+   It is not in this folder. If you do not have one, copy config\db.example.php
+   to config\db.php. It already has the normal XAMPP login.
+
+2. Update the database (keeps all your data):
+   a. Start Apache and MySQL in the XAMPP Control Panel.
+   b. Open http://localhost/phpmyadmin
+   c. Click the "agrihub" database on the left.
+   d. Click the "Import" tab.
+   e. Choose the file  database\database.sql  from this folder, then click "Go".
+   f. You should see: the import finished with no errors.
+   This step is needed: it adds the cart orders and the map districts.
+
+3. Open http://localhost/Agrihub/ and press Ctrl+F5 to reload.
+
+If the site shows "Your database needs to be re-imported", repeat step 2.
+
+If you see "Access denied for user 'agrihub'", set the username in
+config\db.php to root (with an empty password), or create the agrihub user.

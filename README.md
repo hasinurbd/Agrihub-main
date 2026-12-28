@@ -72,10 +72,10 @@ C:\xampp\htdocs\Agrihub
 
 1. Open [phpMyAdmin](http://localhost/phpmyadmin/).
 2. Select the **Import** tab.
-3. Choose `C:\xampp\htdocs\Agrihub\database.sql`.
+3. Choose `C:\xampp\htdocs\Agrihub\database\database.sql`.
 4. Click **Import** (or **Go**).
 
-The SQL script initializes the `agrihub` database with its schema and sample data.
+The file creates the `agrihub` database with its tables and sample data. Importing it into an older AgriHub database is safe too: it keeps your records and adds only what is missing.
 
 ### 4. Configure the database connection
 
@@ -102,7 +102,7 @@ Visit **http://localhost/Agrihub/**, register an account, and log in.
 
 ## 🗄️ Database and Relationships
 
-The application uses a relational MySQL database named **`agrihub`**. The repository includes `database.sql` with schema and sample data.
+The application uses a relational MySQL database named **`agrihub`**. The file `database/database.sql` holds the schema and sample data.
 
 Key relationships include:
 
@@ -111,8 +111,17 @@ Key relationships include:
 - Harvest Batch → Inventory → Market Orders → Delivery
 - Vehicle → Delivery
 - Vehicle → IoT Device
+- District → Farmers, Products, Cold Stores and Market Orders
 
 Foreign-key and check constraints help maintain data integrity.
+
+## 🗺️ 3D Map
+
+The home, login, register, dashboard and IoT pages show a 3D map of Bangladesh built from the database.
+
+- `includes/map_box.php` collects the records and prints the map. Vehicles, orders and temperatures are only on pages that need a login.
+- `assets/map/agri-map.js` draws the map. It works without internet, and shows a flat map if the browser has no WebGL.
+- A record appears on the map when it has a district, so end each location with a district name, such as `Sadar, Bogura`.
 
 ## 🔐 Security and Data Integrity
 
@@ -154,7 +163,10 @@ Agrihub/
 ├── price_trends.php
 ├── notification.php
 ├── profile.php
-├── database.sql
+├── cart.php
+├── product_orders.php
+├── database/
+│   └── database.sql
 ├── .gitignore
 └── README.md
 ```

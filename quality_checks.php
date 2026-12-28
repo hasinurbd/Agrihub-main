@@ -1,443 +1,141 @@
 <?php
 
 require_once __DIR__ . '/includes/auth_check.php';
+require_once __DIR__ . '/includes/helpers.php';
 require_once __DIR__ . '/includes/qc_data.php';
-require_once __DIR__ . '/includes/batch_data.php';
-
-$pageTitle = 'Quality Checks';
-$pageSubtitle = 'Quality inspection and batch approval';
-
-require_once __DIR__ . '/includes/header.php';
 
 $checks = getAllQualityChecks();
-$allBatches = getAllBatches();
 
-$batchFilter = trim($_GET['batch'] ?? '');
-$success = $_GET['success'] ?? '';
+// Opened from a batch with ?batch=HB001.
+$batchId = trim($_GET['batch'] ?? '');
+$batch = $batchId !== '' ? findBatchById($batchId) : null;
+$check = $batch ? findQualityCheckByBatch($batchId) : null;
 
-$selectedBatch = null;
-$selectedCheck = null;
+$successMessages = ['added' => 'Quality check saved and batch status updated.'];
+$success = $successMessages[$_GET['success'] ?? ''] ?? '';
+$error = $_GET['error'] ?? '';
 
-if ($batchFilter !== '') {
-    $selectedBatch = findBatchById($batchFilter);
-    $selectedCheck = findQualityCheckByBatch($batchFilter);
-}
+$pageTitle = 'Quality Checks';
+$pageSubtitle = count($checks) . ' inspections';
 
+require_once __DIR__ . '/includes/header.php';
 ?>
 
-<?php if ($success === 'added'): ?>
-    <div class="flash-message flash-success">
-        Quality check saved successfully.
-    </div>
+<?php if ($success !== ''): ?>
+    <div class="flash-message flash-success"><?= e($success) ?></div>
 <?php endif; ?>
 
-
-<?php if ($selectedBatch): ?>
-
-    <div class="selected-batch-card">
-
-        <div>
-            <span>Selected Batch</span>
-
-            <strong>
-                <?= htmlspecialchars($selectedBatch['id']) ?>
-                —
-                <?= htmlspecialchars($selectedBatch['crop']) ?>
-            </strong>
-
-            <small>
-                <?= htmlspecialchars($selectedBatch['farmer']) ?>
-                •
-                <?= htmlspecialchars($selectedBatch['quantity']) ?>
-            </small>
-        </div>
-
-        <div class="selected-batch-actions">
-
-            <a
-                href="batch_details.php?id=<?= urlencode($selectedBatch['id']) ?>"
-                class="btn btn-light"
-            >
-                View Batch
-            </a>
-
-            <?php if (!$selectedCheck): ?>
-
-                <button
-                    type="button"
-                    class="btn btn-primary"
-                    data-modal-open="performQcModal"
-                >
-                    Perform QC
-                </button>
-
-            <?php endif; ?>
-
-        </div>
-
-    </div>
-
+<?php if ($error !== ''): ?>
+    <div class="flash-message flash-error"><?= e($error) ?></div>
 <?php endif; ?>
 
+<?php if ($batch): ?>
+    <div class="card details-section">
+        <div class="card-header">
+            <div>
+                <h3>Batch <?= e($batch['id']) ?> — <?= e($batch['crop']) ?></h3>
+                <p class="card-subtitle">
+                    <?= e($batch['farmer']) ?> · <?= e($batch['quantity']) ?> · harvested <?= e($batch['harvest_date']) ?>
+                </p>
+            </div>
+            <div class="toolbar-right">
+                <a class="btn btn-light" href="batch_details.php?id=<?= urlencode($batch['id']) ?>">View batch</a>
+                <a class="btn btn-light" href="quality_checks.php">All checks</a>
+                <?php if (!$check): ?>
+                    <button type="button" class="btn btn-primary" data-modal-open="performQcModal">Perform QC</button>
+                <?php endif; ?>
+            </div>
+        </div>
 
-<div class="page-toolbar">
-
-    <div class="table-search">
-
-        <span>⌕</span>
-
-        <input
-            type="text"
-            id="qcSearch"
-            placeholder="Search QC, batch or inspector"
-        >
-
+        <?php if ($check): ?>
+            <div class="detail-grid">
+                <div class="detail-item"><span class="detail-label">Check ID</span><span><?= e($check['id']) ?></span></div>
+                <div class="detail-item"><span class="detail-label">Inspector</span><span><?= e($check['inspector']) ?></span></div>
+                <div class="detail-item"><span class="detail-label">Date</span><span><?= e($check['date']) ?></span></div>
+                <div class="detail-item"><span class="detail-label">Grade</span><span><?= e($check['grade']) ?></span></div>
+                <div class="detail-item"><span class="detail-label">Moisture</span><span><?= e($check['moisture']) ?></span></div>
+                <div class="detail-item"><span class="detail-label">Result</span>
+                    <span class="status-badge <?= $check['result'] === 'Approved' ? 'status-success' : 'status-danger' ?>">
+                        <?= e($check['result']) ?>
+                    </span>
+                </div>
+            </div>
+        <?php else: ?>
+            <p class="muted-text">This batch has not been inspected yet.</p>
+        <?php endif; ?>
     </div>
 
-    <?php if ($batchFilter !== ''): ?>
+    <?php if (!$check): ?>
+    <div class="modal-overlay" id="performQcModal">
+        <div class="app-modal">
+            <div class="modal-header">
+                <div>
+                    <h2>Perform quality check</h2>
+                    <p class="muted-text">Batch <?= e($batch['id']) ?></p>
+                </div>
+                <button type="button" class="modal-close" data-modal-close>×</button>
+            </div>
 
-        <a
-            href="quality_checks.php"
-            class="btn btn-light"
-        >
-            Clear Batch Filter
-        </a>
-
+            <form method="POST" action="qc_add.php">
+                <div class="modal-body">
+                    <?php require __DIR__ . '/includes/qc_form.php'; ?>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-modal-close>Cancel</button>
+                    <button type="submit" class="btn btn-primary">Save check</button>
+                </div>
+            </form>
+        </div>
+    </div>
     <?php endif; ?>
+<?php endif; ?>
 
-</div>
-
-
-<div class="app-card">
-
-    <div class="table-responsive">
-
-        <table class="app-table" id="qcTable">
-
-            <thead>
+<div class="table-responsive">
+    <table id="qcTable">
+        <thead>
             <tr>
                 <th>QC ID</th>
                 <th>Batch</th>
                 <th>Crop</th>
                 <th>Inspector</th>
-                <th>Check Date</th>
+                <th>Date</th>
                 <th>Grade</th>
                 <th>Moisture</th>
                 <th>Result</th>
                 <th>Actions</th>
             </tr>
-            </thead>
+        </thead>
+        <tbody>
+        <?php if (empty($checks)): ?>
+            <tr><td colspan="9" class="empty-state">No quality checks yet.</td></tr>
+        <?php endif; ?>
 
-            <tbody>
-
-            <?php foreach ($checks as $check): ?>
-
-                <?php
-                if (
-                    $batchFilter !== '' &&
-                    $check['batch_id'] !== $batchFilter
-                ) {
-                    continue;
-                }
-                ?>
-
-                <tr>
-
-                    <td>
-                        <strong>
-                            <?= htmlspecialchars($check['id']) ?>
-                        </strong>
-                    </td>
-
-                    <td>
-
-                        <a
-                            href="batch_details.php?id=<?= urlencode($check['batch_id']) ?>"
-                            class="table-id-link"
-                        >
-                            <?= htmlspecialchars($check['batch_id']) ?>
-                        </a>
-
-                    </td>
-
-                    <td>
-                        <?= htmlspecialchars($check['crop']) ?>
-                    </td>
-
-                    <td>
-                        <?= htmlspecialchars($check['inspector']) ?>
-                    </td>
-
-                    <td>
-                        <?= htmlspecialchars($check['date']) ?>
-                    </td>
-
-                    <td>
-                        <strong>
-                            <?= htmlspecialchars($check['grade']) ?>
-                        </strong>
-                    </td>
-
-                    <td>
-                        <?= htmlspecialchars($check['moisture']) ?>
-                    </td>
-
-                    <td>
-
-                        <span class="status-badge <?= $check['result'] === 'Approved' ? 'status-success' : 'status-danger' ?>">
-                            <?= htmlspecialchars($check['result']) ?>
-                        </span>
-
-                    </td>
-
-                    <td>
-
-                        <div class="action-buttons">
-
-                            <?php if ($check['result'] === 'Approved'): ?>
-
-                                <a
-                                    href="inventory.php?batch=<?= urlencode($check['batch_id']) ?>"
-                                    class="action-link inventory"
-                                >
-                                    Inventory
-                                </a>
-
-                            <?php endif; ?>
-
-                            <a
-                                href="batch_details.php?id=<?= urlencode($check['batch_id']) ?>"
-                                class="action-link view"
-                            >
-                                Batch
-                            </a>
-
-                        </div>
-
-                    </td>
-
-                </tr>
-
-            <?php endforeach; ?>
-
-            </tbody>
-
-        </table>
-
-    </div>
-
+        <?php foreach ($checks as $item): ?>
+            <tr>
+                <td><strong><?= e($item['id']) ?></strong></td>
+                <td><a href="quality_checks.php?batch=<?= urlencode($item['batch_id']) ?>"><?= e($item['batch_id']) ?></a></td>
+                <td><?= e($item['crop']) ?></td>
+                <td><?= e($item['inspector']) ?></td>
+                <td><?= e($item['date']) ?></td>
+                <td><?= e($item['grade']) ?></td>
+                <td><?= e($item['moisture']) ?></td>
+                <td>
+                    <span class="status-badge <?= $item['result'] === 'Approved' ? 'status-success' : 'status-danger' ?>">
+                        <?= e($item['result']) ?>
+                    </span>
+                </td>
+                <td>
+                    <div class="action-buttons">
+                        <a class="action-link view" href="quality_checks.php?batch=<?= urlencode($item['batch_id']) ?>">View</a>
+                        <?php if ($item['result'] === 'Approved'): ?>
+                            <a class="action-link inventory" href="inventory.php?batch=<?= urlencode($item['batch_id']) ?>">Inventory</a>
+                        <?php endif; ?>
+                    </div>
+                </td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
 </div>
 
-
-<!-- =====================================================
-     PERFORM QUALITY CHECK MODAL
-===================================================== -->
-
-<?php if ($selectedBatch && !$selectedCheck): ?>
-
-<div
-    class="modal-overlay"
-    id="performQcModal"
->
-
-    <div class="app-modal">
-
-        <div class="modal-header">
-
-            <div>
-
-                <h2>Perform Quality Check</h2>
-
-                <p>
-                    <?= htmlspecialchars($selectedBatch['id']) ?>
-                    —
-                    <?= htmlspecialchars($selectedBatch['crop']) ?>
-                </p>
-
-            </div>
-
-            <button
-                type="button"
-                class="modal-close"
-                data-modal-close
-            >
-                ×
-            </button>
-
-        </div>
-
-
-        <form
-            action="qc_add.php"
-            method="POST"
-            class="modal-body"
-        >
-
-            <input
-                type="hidden"
-                name="batch_id"
-                value="<?= htmlspecialchars($selectedBatch['id']) ?>"
-            >
-
-
-            <div class="app-form-group">
-
-                <label>Inspector</label>
-
-                <input
-                    type="text"
-                    name="inspector"
-                    class="app-input"
-                    placeholder="Inspector name"
-                    required
-                >
-
-            </div>
-
-
-            <div class="form-grid-2">
-
-                <div class="app-form-group">
-
-                    <label>Check Date</label>
-
-                    <input
-                        type="date"
-                        name="date"
-                        class="app-input"
-                        required
-                    >
-
-                </div>
-
-
-                <div class="app-form-group">
-
-                    <label>Grade</label>
-
-                    <select
-                        name="grade"
-                        class="app-select"
-                        required
-                    >
-                        <option value="">Select grade</option>
-                        <option>A+</option>
-                        <option>A</option>
-                        <option>B+</option>
-                        <option>B</option>
-                        <option>C</option>
-                    </select>
-
-                </div>
-
-            </div>
-
-
-            <div class="form-grid-2">
-
-                <div class="app-form-group">
-
-                    <label>Moisture (%)</label>
-
-                    <input
-                        type="number"
-                        name="moisture"
-                        class="app-input"
-                        min="0"
-                        step="0.1"
-                        required
-                    >
-
-                </div>
-
-
-                <div class="app-form-group">
-
-                    <label>Result</label>
-
-                    <select
-                        name="result"
-                        class="app-select"
-                        required
-                    >
-                        <option value="Approved">
-                            Approved
-                        </option>
-
-                        <option value="Rejected">
-                            Rejected
-                        </option>
-                    </select>
-
-                </div>
-
-            </div>
-
-
-            <div class="modal-footer">
-
-                <button
-                    type="button"
-                    class="btn btn-light"
-                    data-modal-close
-                >
-                    Cancel
-                </button>
-
-                <button
-                    type="submit"
-                    class="btn btn-primary"
-                >
-                    Save Quality Check
-                </button>
-
-            </div>
-
-        </form>
-
-    </div>
-
-</div>
-
-<?php endif; ?>
-
-
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-
-    const input =
-        document.getElementById("qcSearch");
-
-    const rows =
-        document.querySelectorAll("#qcTable tbody tr");
-
-    if (!input) {
-        return;
-    }
-
-    input.addEventListener("input", function () {
-
-        const search =
-            input.value.toLowerCase().trim();
-
-        rows.forEach(function (row) {
-
-            const text =
-                row.innerText.toLowerCase();
-
-            row.style.display =
-                text.includes(search)
-                    ? ""
-                    : "none";
-
-        });
-
-    });
-
-});
-</script>
-
-
-<?php
-require_once __DIR__ . '/includes/footer.php';
-?>
+<?php require_once __DIR__ . '/includes/footer.php'; ?>

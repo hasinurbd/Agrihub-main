@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/icons.php';
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -8,7 +9,7 @@ $pageTitle = $pageTitle ?? 'Dashboard';
 $pageSubtitle = $pageSubtitle ?? '';
 
 $displayName = $_SESSION['full_name'] ?? 'Admin User';
-$displayRole = $_SESSION['role'] ?? 'Administrator';
+$displayRole = $_SESSION['role'] ?? 'User';
 
 
 /*
@@ -70,10 +71,19 @@ $headerUnreadCount =
         <?= htmlspecialchars($pageTitle) ?> | AgriHub
     </title>
 
+    <link rel="icon" type="image/png" href="assets/images/agrihub-logo.png">
+
+    <link rel="stylesheet" href="assets/css/fonts.css?v=1">
+    <link rel="stylesheet" href="assets/css/products.css?v=3">
     <link
         rel="stylesheet"
-        href="assets/css/style.css"
+        href="assets/css/style.css?v=6"
     >
+
+    <?php if (!empty($pageHasMap)): ?>
+        <link rel="stylesheet" href="assets/map/agri-map.css?v=3">
+        <script src="assets/map/agri-map.js?v=3" defer></script>
+    <?php endif; ?>
 
 </head>
 
@@ -108,7 +118,7 @@ $headerUnreadCount =
                     id="mobileMenuButton"
                     aria-label="Open menu"
                 >
-                    ☰
+                    <?= icon('menu', 18) ?>
                 </button>
 
             </div>
@@ -119,7 +129,7 @@ $headerUnreadCount =
             <div class="topbar-search">
 
                 <span class="search-icon">
-                    ⌕
+                    <?= icon('search', 16) ?>
                 </span>
 
                 <input
@@ -147,7 +157,7 @@ $headerUnreadCount =
                 >
 
                     <span class="topbar-bell">
-                        🔔
+                        <?= icon('bell', 18) ?>
                     </span>
 
 
@@ -206,7 +216,7 @@ $headerUnreadCount =
 
 
                         <span class="profile-chevron">
-                            ▾
+                            <?= icon('chevron', 14) ?>
                         </span>
 
                     </button>

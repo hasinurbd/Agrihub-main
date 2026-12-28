@@ -1,223 +1,58 @@
 <?php
 
 require_once __DIR__ . '/includes/auth_check.php';
+require_once __DIR__ . '/includes/helpers.php';
 require_once __DIR__ . '/includes/order_data.php';
 
 $id = trim($_GET['id'] ?? '');
-
-$order = findMarketOrderById($id);
+$order = $id !== '' ? findMarketOrderById($id) : null;
 
 if (!$order) {
-    header('Location: market_orders.php');
-    exit;
+    redirect('market_orders.php');
 }
 
-$pageTitle = 'Market Order Details';
-$pageSubtitle = 'Order ' . $order['id'];
+$pageTitle = 'Order: ' . $order['id'];
+$pageSubtitle = $order['buyer'] . ' — ' . $order['crop'];
 
 require_once __DIR__ . '/includes/header.php';
-
 ?>
 
-<div class="page-toolbar">
-
-    <a href="market_orders.php" class="btn btn-light">
-        ← Back to Orders
-    </a>
-
-    <div class="action-buttons">
-
-        <?php if ($order['status'] !== 'Cancelled'): ?>
-
-            <a
-                href="deliveries.php?order=<?= urlencode($order['id']) ?>"
-                class="btn btn-primary"
-            >
-                Delivery
-            </a>
-
-        <?php endif; ?>
-
-
-        <?php if (
-            !in_array(
-                $order['status'],
-                ['Delivered', 'Cancelled'],
-                true
-            )
-        ): ?>
-
-            <a
-                href="market_order_cancel.php?id=<?= urlencode($order['id']) ?>"
-                class="btn btn-danger"
-                data-confirm="Cancel order <?= htmlspecialchars($order['id'], ENT_QUOTES) ?>?"
-            >
-                Cancel Order
-            </a>
-
-        <?php endif; ?>
-
-    </div>
-
+<div class="details-top-actions">
+    <a class="btn btn-primary" href="order_pdf.php?id=<?= urlencode($order['id']) ?>" target="_blank"><?= icon('download', 16) ?> Invoice (PDF)</a>
+    <a class="btn btn-light" href="market_orders.php">← Back</a>
+    <a class="btn btn-light" href="deliveries.php?order=<?= urlencode($order['id']) ?>">Delivery</a>
+    <?php if (!in_array($order['status'], ['Delivered', 'Cancelled'], true)): ?>
+        <a class="btn btn-danger" href="market_order_cancel.php?id=<?= urlencode($order['id']) ?>"
+           data-confirm="Cancel order <?= e($order['id']) ?>? The stock will be released.">Cancel order</a>
+    <?php endif; ?>
 </div>
 
-
-<div class="app-card">
-
-    <div class="card-header">
-
-        <div>
-            <h2>
-                <?= htmlspecialchars($order['id']) ?>
-            </h2>
-
-            <p>
-                Market order information
-            </p>
-        </div>
-
-
-        <?php
-        $statusClass = 'status-warning';
-
-        if ($order['status'] === 'Delivered') {
-            $statusClass = 'status-success';
-        } elseif ($order['status'] === 'In Transit') {
-            $statusClass = 'status-info';
-        } elseif ($order['status'] === 'Cancelled') {
-            $statusClass = 'status-danger';
-        }
-        ?>
-
-        <span class="status-badge <?= $statusClass ?>">
-            <?= htmlspecialchars($order['status']) ?>
-        </span>
-
-    </div>
-
-
+<div class="card details-section">
+    <h3>Order information</h3>
     <div class="detail-grid">
-
-        <div class="detail-item">
-            <span class="detail-label">Order ID</span>
-
-            <strong>
-                <?= htmlspecialchars($order['id']) ?>
-            </strong>
-        </div>
-
-
-        <div class="detail-item">
-            <span class="detail-label">Buyer / Market</span>
-
-            <strong>
-                <?= htmlspecialchars($order['buyer']) ?>
-            </strong>
-        </div>
-
-
-        <div class="detail-item">
-            <span class="detail-label">Crop</span>
-
-            <strong>
-                <?= htmlspecialchars($order['crop']) ?>
-            </strong>
-        </div>
-
-
-        <div class="detail-item">
-            <span class="detail-label">Quantity</span>
-
-            <strong>
-                <?= number_format((float) $order['quantity'], 1) ?>
-                ton
-            </strong>
-        </div>
-
-
-        <div class="detail-item">
-            <span class="detail-label">Total Amount</span>
-
-            <strong>
-                ৳<?= number_format((float) $order['amount']) ?>
-            </strong>
-        </div>
-
-
-        <div class="detail-item">
-            <span class="detail-label">Payment Status</span>
-
-            <?php
-            $paymentClass = 'status-warning';
-
-            if ($order['payment'] === 'Paid') {
-                $paymentClass = 'status-success';
-            } elseif ($order['payment'] === 'Unpaid') {
-                $paymentClass = 'status-danger';
-            }
-            ?>
-
-            <span class="status-badge <?= $paymentClass ?>">
-                <?= htmlspecialchars($order['payment']) ?>
-            </span>
-        </div>
-
-
-        <div class="detail-item">
-            <span class="detail-label">Order Date</span>
-
-            <strong>
-                <?= htmlspecialchars($order['order_date']) ?>
-            </strong>
-        </div>
-
-
-        <div class="detail-item">
-            <span class="detail-label">Delivery Date</span>
-
-            <strong>
-                <?= htmlspecialchars($order['delivery_date']) ?>
-            </strong>
-        </div>
-
-
-        <div class="detail-item">
-            <span class="detail-label">Inventory</span>
-
-            <a
-                href="inventory_details.php?id=<?= urlencode($order['inventory_id']) ?>"
-                class="detail-value-link"
-            >
-                <?= htmlspecialchars($order['inventory_id']) ?>
-            </a>
-        </div>
-
-
-        <div class="detail-item">
-            <span class="detail-label">Harvest Batch</span>
-
-            <a
-                href="batch_details.php?id=<?= urlencode($order['batch_id']) ?>"
-                class="detail-value-link"
-            >
-                <?= htmlspecialchars($order['batch_id']) ?>
-            </a>
-        </div>
-
-
-        <div class="detail-item">
-            <span class="detail-label">Order Status</span>
-
-            <span class="status-badge <?= $statusClass ?>">
-                <?= htmlspecialchars($order['status']) ?>
-            </span>
-        </div>
-
+        <div class="detail-item"><span class="detail-label">Order ID</span><span><?= e($order['id']) ?></span></div>
+        <div class="detail-item"><span class="detail-label">Buyer</span><span><?= e($order['buyer']) ?></span></div>
+        <div class="detail-item"><span class="detail-label">Deliver to</span><span><?= e($order['deliver_to'] ?? 'Not set') ?></span></div>
+        <div class="detail-item"><span class="detail-label">Crop</span>
+            <a href="crop_details.php?id=<?= urlencode($order['crop_id']) ?>"><?= e($order['crop']) ?></a></div>
+        <div class="detail-item"><span class="detail-label">Stock</span>
+            <a href="inventory_details.php?id=<?= urlencode($order['inventory_id']) ?>"><?= e($order['inventory_id']) ?></a></div>
+        <div class="detail-item"><span class="detail-label">Quantity</span><span><?= e(number_format((float) $order['quantity'], 2)) ?> ton</span></div>
+        <div class="detail-item"><span class="detail-label">Total amount</span><span>৳ <?= e(number_format((float) $order['amount'], 2)) ?></span></div>
+        <div class="detail-item"><span class="detail-label">Order date</span><span><?= e($order['order_date']) ?></span></div>
+        <div class="detail-item"><span class="detail-label">Delivery date</span><span><?= e($order['delivery_date'] ?? '—') ?></span></div>
+        <div class="detail-item"><span class="detail-label">Payment</span>
+            <span class="status-badge <?= orderPaymentClass($order['payment']) ?>"><?= e($order['payment']) ?></span></div>
+        <div class="detail-item"><span class="detail-label">Status</span>
+            <span class="status-badge <?= orderStatusClass($order['status']) ?>"><?= e($order['status']) ?></span></div>
     </div>
-
 </div>
-
 
 <?php
-require_once __DIR__ . '/includes/footer.php';
+$attachEntityType = 'order';
+$attachEntityId = $order['id'];
+$attachReturn = 'market_order_details.php?id=' . urlencode($order['id']);
+require __DIR__ . '/includes/attachments_panel.php';
 ?>
+
+<?php require_once __DIR__ . '/includes/footer.php'; ?>

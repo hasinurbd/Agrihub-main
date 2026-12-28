@@ -1,0 +1,8 @@
+# Local database login
+config/db.php
+
+# Files uploaded by users
+storage/attachments/*
+!storage/attachments/.htaccess
+
+node_modules/

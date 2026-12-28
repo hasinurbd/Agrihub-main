@@ -1,232 +1,90 @@
 <?php
 
 require_once __DIR__ . '/includes/auth_check.php';
+require_once __DIR__ . '/includes/helpers.php';
 require_once __DIR__ . '/includes/notification_data.php';
 
-$notifications = getAllNotifications();
+$filter = ($_GET['filter'] ?? 'all') === 'unread' ? 'unread' : 'all';
 
-$filter = trim($_GET['filter'] ?? 'all');
-
-if (!in_array($filter, ['all', 'unread'], true)) {
-    $filter = 'all';
-}
-
-$success = trim($_GET['success'] ?? '');
-
+$all = getAllNotifications();
 $unreadCount = getUnreadNotificationCount();
 
+$shown = $filter === 'unread'
+    ? array_values(array_filter($all, function ($n) { return !$n['read']; }))
+    : $all;
+
+$successMessages = [
+    'read'     => 'Notification marked as read.',
+    'all-read' => 'All notifications marked as read.',
+];
+$errorMessages = [
+    'notfound' => 'That notification could not be found.',
+    'database' => 'Something went wrong. Please try again.',
+];
+
+$success = $successMessages[$_GET['success'] ?? ''] ?? '';
+$error = $errorMessages[$_GET['error'] ?? ''] ?? '';
+
 $pageTitle = 'Notifications';
-$pageSubtitle =
-    $unreadCount . ' unread notification' .
-    ($unreadCount === 1 ? '' : 's');
+$pageSubtitle = $unreadCount . ' unread';
 
 require_once __DIR__ . '/includes/header.php';
-
 ?>
 
-<?php if ($success === 'read'): ?>
-
-    <div class="flash-message flash-success">
-        Notification marked as read.
-    </div>
-
-<?php elseif ($success === 'all-read'): ?>
-
-    <div class="flash-message flash-success">
-        All notifications marked as read.
-    </div>
-
+<?php if ($success !== ''): ?>
+    <div class="flash-message flash-success"><?= e($success) ?></div>
 <?php endif; ?>
 
+<?php if ($error !== ''): ?>
+    <div class="flash-message flash-error"><?= e($error) ?></div>
+<?php endif; ?>
 
 <div class="notification-toolbar">
-
     <div class="notification-tabs">
-
-        <a
-            href="notification.php?filter=all"
-            class="notification-tab <?= $filter === 'all' ? 'active' : '' ?>"
-        >
-            All
-            <span><?= count($notifications) ?></span>
+        <a href="notification.php?filter=all" class="notification-tab <?= $filter === 'all' ? 'active' : '' ?>">
+            All (<?= count($all) ?>)
         </a>
-
-        <a
-            href="notification.php?filter=unread"
-            class="notification-tab <?= $filter === 'unread' ? 'active' : '' ?>"
-        >
-            Unread
-            <span><?= $unreadCount ?></span>
+        <a href="notification.php?filter=unread" class="notification-tab <?= $filter === 'unread' ? 'active' : '' ?>">
+            Unread (<?= $unreadCount ?>)
         </a>
-
     </div>
 
-
     <?php if ($unreadCount > 0): ?>
-
-        <a
-            href="notification_read.php?all=1"
-            class="btn btn-light"
-        >
-            ✓ Mark All as Read
-        </a>
-
+        <a class="btn btn-light" href="notification_read.php?all=1">Mark all as read</a>
     <?php endif; ?>
-
 </div>
 
+<?php if (empty($shown)): ?>
+    <div class="card empty-state">
+        <span class="notification-empty-icon"><?= icon('check-badge', 36) ?></span>
+        <h3>You're all caught up</h3>
+        <p>No notifications to show.</p>
+    </div>
+<?php endif; ?>
 
 <div class="notification-list">
-
-    <?php
-
-    $visibleCount = 0;
-
-    foreach ($notifications as $notification):
-
-        if (
-            $filter === 'unread' &&
-            $notification['read']
-        ) {
-            continue;
-        }
-
-        $visibleCount++;
-
-        $icon = '🔔';
-
-        switch ($notification['type']) {
-
-            case 'harvest':
-                $icon = '🌾';
-                break;
-
-            case 'quality':
-                $icon = '✓';
-                break;
-
-            case 'inventory':
-                $icon = '▦';
-                break;
-
-            case 'order':
-                $icon = '🛒';
-                break;
-
-            case 'delivery':
-                $icon = '🚚';
-                break;
-
-            case 'equipment':
-                $icon = '⚙';
-                break;
-
-            case 'consultation':
-                $icon = '☏';
-                break;
-        }
-
-    ?>
-
-        <div
-            class="notification-item <?= !$notification['read'] ? 'unread' : '' ?>"
-        >
-
-            <div class="notification-icon <?= htmlspecialchars($notification['type']) ?>">
-                <?= $icon ?>
-            </div>
-
-
+    <?php foreach ($shown as $n): ?>
+        <div class="notification-item <?= $n['read'] ? '' : 'unread' ?>">
             <div class="notification-content">
-
                 <div class="notification-title-row">
-
-                    <div>
-
-                        <h3>
-                            <?= htmlspecialchars($notification['title']) ?>
-                        </h3>
-
-                        <?php if (!$notification['read']): ?>
-
-                            <span class="notification-new-badge">
-                                NEW
-                            </span>
-
-                        <?php endif; ?>
-
-                    </div>
-
-                    <span class="notification-time">
-                        <?= htmlspecialchars($notification['time']) ?>
-                    </span>
-
-                </div>
-
-
-                <p>
-                    <?= htmlspecialchars($notification['message']) ?>
-                </p>
-
-
-                <div class="notification-actions">
-
-                    <a
-                        href="notification_open.php?id=<?= urlencode($notification['id']) ?>"
-                        class="action-link view"
-                    >
-                        View Details
-                    </a>
-
-
-                    <?php if (!$notification['read']): ?>
-
-                        <a
-                            href="notification_read.php?id=<?= urlencode($notification['id']) ?>"
-                            class="action-link notification-read-link"
-                        >
-                            Mark as Read
-                        </a>
-
+                    <strong><?= e($n['title']) ?></strong>
+                    <?php if (!$n['read']): ?>
+                        <span class="notification-new-badge">New</span>
                     <?php endif; ?>
-
+                    <span class="notification-type"><?= e($n['type']) ?></span>
                 </div>
-
+                <p><?= e($n['message']) ?></p>
+                <span class="notification-time"><?= e(notificationTimeAgo($n['created_at'])) ?></span>
             </div>
 
+            <div class="notification-actions">
+                <a class="action-link view" href="notification_open.php?id=<?= urlencode($n['id']) ?>">Open</a>
+                <?php if (!$n['read']): ?>
+                    <a class="action-link notification-read-link" href="notification_read.php?id=<?= urlencode($n['id']) ?>">Mark as read</a>
+                <?php endif; ?>
+            </div>
         </div>
-
     <?php endforeach; ?>
-
-
-    <?php if ($visibleCount === 0): ?>
-
-        <div class="notification-empty">
-
-            <div class="notification-empty-icon">
-                ✓
-            </div>
-
-            <h3>You're all caught up</h3>
-
-            <p>
-                There are no unread notifications right now.
-            </p>
-
-            <a
-                href="notification.php?filter=all"
-                class="btn btn-light"
-            >
-                View All Notifications
-            </a>
-
-        </div>
-
-    <?php endif; ?>
-
 </div>
 
-
-<?php
-require_once __DIR__ . '/includes/footer.php';
-?>
+<?php require_once __DIR__ . '/includes/footer.php'; ?>

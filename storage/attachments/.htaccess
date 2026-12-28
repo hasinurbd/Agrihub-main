@@ -1,0 +1,3 @@
+# Uploaded files are served only through download.php
+Require all denied
+Deny from all

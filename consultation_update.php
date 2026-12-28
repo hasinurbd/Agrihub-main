@@ -1,337 +1,91 @@
 <?php
 
 require_once __DIR__ . '/includes/auth_check.php';
-require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/helpers.php';
 require_once __DIR__ . '/includes/consultation_data.php';
 
 $id = trim($_GET['id'] ?? $_POST['id'] ?? '');
+$consultation = $id !== '' ? findConsultationById($id) : null;
 
-$consultation = findConsultationById($id);
-
-if (!$consultation) {
-    header('Location: consultation.php');
-    exit;
-}
-
-if ($consultation['status'] === 'Cancelled') {
-    header('Location: consultation.php');
-    exit;
+if (!$consultation || in_array($consultation['status'], ['Completed', 'Cancelled'], true)) {
+    redirect('consultation.php');
 }
 
 $error = '';
 
-
-/*
-|--------------------------------------------------------------------------
-| Update Consultation
-|--------------------------------------------------------------------------
-*/
-
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-
-    $expert = trim($_POST['expert'] ?? '');
-    $topic = trim($_POST['topic'] ?? '');
-    $date = trim($_POST['date'] ?? '');
-    $status = trim($_POST['status'] ?? '');
-
-    $allowedStatuses = [
-        'Scheduled',
-        'Completed'
+    $data = [
+        'expert' => trim($_POST['expert'] ?? ''),
+        'topic'  => trim($_POST['topic'] ?? ''),
+        'date'   => trim($_POST['date'] ?? ''),
     ];
 
-
-    /*
-    |--------------------------------------------------------------------------
-    | Validation
-    |--------------------------------------------------------------------------
-    */
-
-    if (
-        $expert === '' ||
-        $topic === '' ||
-        $date === ''
-    ) {
-
-        $error = 'Please complete all fields correctly.';
-
-    } elseif (!in_array($status, $allowedStatuses, true)) {
-
-        $error = 'Please select a valid consultation status.';
-
+    if ($data['topic'] === '') {
+        $error = 'Please enter a topic.';
     } else {
+        list($ok, $message) = updateConsultation($id, $data, trim($_POST['status'] ?? ''));
 
-        try {
-
-            $pdo->beginTransaction();
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | Lock Consultation
-            |--------------------------------------------------------------------------
-            */
-
-            $stmt = $pdo->prepare("
-                SELECT
-                    id,
-                    farmer_id,
-                    status
-                FROM consultations
-                WHERE id = ?
-                LIMIT 1
-                FOR UPDATE
-            ");
-
-            $stmt->execute([$id]);
-
-            $lockedConsultation = $stmt->fetch();
-
-            if (!$lockedConsultation) {
-                throw new Exception('Consultation not found.');
-            }
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | Cancelled Consultation Cannot Be Updated
-            |--------------------------------------------------------------------------
-            */
-
-            if ($lockedConsultation['status'] === 'Cancelled') {
-
-                $pdo->rollBack();
-
-                header(
-                    'Location: consultation.php?error=cancelled'
-                );
-
-                exit;
-            }
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | Update Consultation
-            |--------------------------------------------------------------------------
-            */
-
-            $stmt = $pdo->prepare("
-                UPDATE consultations
-                SET
-                    expert = ?,
-                    topic = ?,
-                    consultation_date = ?,
-                    status = ?
-                WHERE id = ?
-            ");
-
-            $stmt->execute([
-                $expert,
-                $topic,
-                $date,
-                $status,
-                $id
-            ]);
-
-
-            /*
-            |--------------------------------------------------------------------------
-            | Commit
-            |--------------------------------------------------------------------------
-            */
-
-            $pdo->commit();
-
-
-            header(
-                'Location: consultation.php?success=updated'
-            );
-
-            exit;
-
-
-        } catch (Throwable $e) {
-
-            if ($pdo->inTransaction()) {
-                $pdo->rollBack();
-            }
-
-            $error =
-                'Unable to update the consultation. Please try again.';
+        if ($ok) {
+            redirect('consultation.php?success=updated');
         }
+        $error = $message;
     }
 
-
-    /*
-    |--------------------------------------------------------------------------
-    | Keep Submitted Values After Error
-    |--------------------------------------------------------------------------
-    */
-
-    $consultation['expert'] = $expert;
-    $consultation['topic'] = $topic;
-    $consultation['date'] = $date;
-    $consultation['status'] = $status;
+    $values = $_POST;
+} else {
+    $values = [
+        'expert' => $consultation['expert'],
+        'topic'  => $consultation['topic'],
+        'date'   => $consultation['date'],
+        'status' => $consultation['status'],
+    ];
 }
 
-
 $pageTitle = 'Update Consultation';
-
-$pageSubtitle =
-    $consultation['id'] . ' — ' . $consultation['farmer'];
+$pageSubtitle = $consultation['id'] . ' — ' . $consultation['farmer'];
 
 require_once __DIR__ . '/includes/header.php';
-
 ?>
-
-<div class="details-top-actions">
-
-    <a
-        href="consultation_details.php?id=<?= urlencode($consultation['id']) ?>"
-        class="btn btn-light"
-    >
-        ← Back
-    </a>
-
-</div>
-
 
 <?php if ($error !== ''): ?>
-
-    <div class="flash-message flash-error">
-        <?= htmlspecialchars($error) ?>
-    </div>
-
+    <div class="flash-message flash-error"><?= e($error) ?></div>
 <?php endif; ?>
 
+<div class="card edit-form-card">
+    <form method="POST" action="consultation_update.php">
+        <input type="hidden" name="id" value="<?= e($id) ?>">
 
-<div class="app-card edit-form-card">
-
-    <div class="card-header">
-
-        <h3>Update Consultation</h3>
-
-    </div>
-
-
-    <div class="card-body">
-
-        <form method="POST">
-
-            <input
-                type="hidden"
-                name="id"
-                value="<?= htmlspecialchars($consultation['id']) ?>"
-            >
-
-
-            <div class="app-form-group">
-
+        <div class="form-grid-2">
+            <div class="form-group">
                 <label>Expert</label>
-
-                <input
-                    type="text"
-                    name="expert"
-                    class="app-input"
-                    value="<?= htmlspecialchars($consultation['expert']) ?>"
-                    required
-                >
-
+                <select name="expert" required>
+                    <?php foreach (consultationExperts() as $expert): ?>
+                        <option value="<?= e($expert) ?>" <?= $values['expert'] === $expert ? 'selected' : '' ?>><?= e($expert) ?></option>
+                    <?php endforeach; ?>
+                </select>
             </div>
-
-
-            <div class="app-form-group">
-
+            <div class="form-group">
                 <label>Topic</label>
-
-                <input
-                    type="text"
-                    name="topic"
-                    class="app-input"
-                    value="<?= htmlspecialchars($consultation['topic']) ?>"
-                    required
-                >
-
+                <input type="text" name="topic" value="<?= e($values['topic']) ?>" required>
             </div>
-
-
-            <div class="form-grid-2">
-
-                <div class="app-form-group">
-
-                    <label>Date</label>
-
-                    <input
-                        type="date"
-                        name="date"
-                        class="app-input"
-                        value="<?= htmlspecialchars($consultation['date']) ?>"
-                        required
-                    >
-
-                </div>
-
-
-                <div class="app-form-group">
-
-                    <label>Status</label>
-
-                    <select
-                        name="status"
-                        class="app-select"
-                        required
-                    >
-
-                        <option
-                            value="Scheduled"
-                            <?= $consultation['status'] === 'Scheduled'
-                                ? 'selected'
-                                : '' ?>
-                        >
-                            Scheduled
-                        </option>
-
-                        <option
-                            value="Completed"
-                            <?= $consultation['status'] === 'Completed'
-                                ? 'selected'
-                                : '' ?>
-                        >
-                            Completed
-                        </option>
-
-                    </select>
-
-                </div>
-
+            <div class="form-group">
+                <label>Date</label>
+                <input type="date" name="date" value="<?= e($values['date']) ?>" required>
             </div>
-
-
-            <div class="form-actions">
-
-                <a
-                    href="consultation_details.php?id=<?= urlencode($consultation['id']) ?>"
-                    class="btn btn-light"
-                >
-                    Cancel
-                </a>
-
-                <button
-                    type="submit"
-                    class="btn btn-primary"
-                >
-                    Save Changes
-                </button>
-
+            <div class="form-group">
+                <label>Status</label>
+                <select name="status" required>
+                    <option value="Scheduled" <?= $values['status'] === 'Scheduled' ? 'selected' : '' ?>>Scheduled</option>
+                    <option value="Completed" <?= $values['status'] === 'Completed' ? 'selected' : '' ?>>Completed</option>
+                </select>
             </div>
+        </div>
 
-        </form>
-
-    </div>
-
+        <div class="form-actions">
+            <button type="submit" class="btn btn-primary">Save changes</button>
+            <a class="btn btn-light" href="consultation_details.php?id=<?= urlencode($id) ?>">Cancel</a>
+        </div>
+    </form>
 </div>
 
-
-<?php
-require_once __DIR__ . '/includes/footer.php';
-?>
+<?php require_once __DIR__ . '/includes/footer.php'; ?>

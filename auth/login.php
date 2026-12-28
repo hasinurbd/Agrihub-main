@@ -1,10 +1,18 @@
 <?php
+require_once __DIR__ . '/../includes/icons.php';
+require_once __DIR__ . '/../includes/schema_check.php';
+require_once __DIR__ . '/../includes/map_box.php';
+requireUpToDateDatabase();
 session_start();
 
 require_once __DIR__ . "/../config/db.php";
 
+// People who came from the cart go back to it.
+$next = ($_POST["next"] ?? $_GET["next"] ?? "") === "cart" ? "cart" : "";
+$afterLogin = $next === "cart" ? "../cart.php" : "../dashboard.php";
+
 if (isset($_SESSION["user_id"])) {
-    header("Location: ../dashboard.php");
+    header("Location: " . $afterLogin);
     exit;
 }
 
@@ -49,7 +57,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 setcookie("agrihub_email", "", time() - 3600, "/");
             }
 
-            header("Location: ../dashboard.php");
+            header("Location: " . $afterLogin);
             exit;
 
         } else {
@@ -65,300 +73,89 @@ $savedEmail = $_COOKIE["agrihub_email"] ?? "";
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
-
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login | AgriHub</title>
-
-    <link rel="stylesheet"
-          href="../assets/css/style.css">
+    <link rel="icon" type="image/png" href="../assets/images/agrihub-logo.png">
+    <link rel="stylesheet" href="../assets/css/fonts.css?v=1">
+    <link rel="stylesheet" href="../assets/map/agri-map.css?v=3">
+    <link rel="stylesheet" href="../assets/css/login.css?v=3">
+    <script src="../assets/map/agri-map.js?v=3" defer></script>
 </head>
 
 <body class="login-page">
 
-<div class="login-wrapper">
+<div class="auth-shell">
 
-    <!-- LEFT SIDE -->
-    <section class="login-brand-panel">
-
-        <div class="brand-content">
-
-            <div class="large-agri-logo">
-                <span class="crop-symbol">🌾</span>
-            </div>
-
-            <h1>AgriHub</h1>
-
-            <p class="brand-subtitle">
-                Agriculture Supply Chain Management System
-            </p>
-
-            <div class="feature-grid">
-
-                <div class="feature-box">
-                    <span>👨‍🌾</span>
-                    <p>Farmer Management</p>
-                </div>
-
-                <div class="feature-box">
-                    <span>📦</span>
-                    <p>Advanced Tracking</p>
-                </div>
-
-                <div class="feature-box">
-                    <span>🏪</span>
-                    <p>Inventory Control</p>
-                </div>
-
-                <div class="feature-box">
-                    <span>🚚</span>
-                    <p>Smart Delivery</p>
-                </div>
-
-            </div>
-
+    <section class="auth-visual">
+        <?= mapBox(['class' => 'auth-map', 'plain' => true, 'base' => '../']) ?>
+        <div class="auth-visual-copy">
+            <h2>Every farm, cold store and truck on one map</h2>
+            <p>Farmers, harvests, cold storage, orders and deliveries across Bangladesh.</p>
         </div>
-
     </section>
 
+    <section class="auth-panel">
+        <a class="login-back" href="../index.php">Back to home</a>
 
-    <!-- RIGHT SIDE -->
-    <section class="login-form-panel">
-
-        <div class="login-card">
-
-            <div class="small-brand">
-
-                <div class="small-logo">
-                    A
-                </div>
-
-                <div>
-                    <h2>AgriHub</h2>
-                    <span>
-                        Supply Chain Management
-                    </span>
-                </div>
-
-            </div>
-
-
-            <div class="login-heading">
-                <h1>Welcome back</h1>
-
-                <p>
-                    Sign in to your account to continue.
-                </p>
-            </div>
-
+        <div class="auth-card">
+            <img class="auth-logo" src="../assets/images/agrihub-logo.png" alt="AgriHub">
+            <h1>Welcome back</h1>
+            <p class="auth-sub">Sign in to manage your supply chain.</p>
 
             <?php if ($error !== ""): ?>
-
-                <div class="alert-error">
-                    <?= htmlspecialchars($error) ?>
-                </div>
-
+                <div class="auth-error" role="alert"><?= htmlspecialchars($error) ?></div>
             <?php endif; ?>
 
+            <?php if ($error === "" && isset($_GET["registered"])): ?>
+                <div class="auth-success">Your account is ready. Sign in to continue.</div>
+            <?php endif; ?>
 
-            <form method="POST"
-                  action="login.php"
-                  class="login-form">
+            <form method="POST" action="login.php" id="loginForm">
+                <input type="hidden" name="next" value="<?= $next ?>">
 
-                <div class="form-group">
-
-                    <label for="email">
-                        Email Address
-                    </label>
-
-                    <input
-                        type="email"
-                        id="email"
-                        name="email"
-                        placeholder="admin@agrihub.com"
-                        value="<?= htmlspecialchars($savedEmail) ?>"
-                        required
-                    >
-
+                <div class="auth-field">
+                    <input type="email" id="email" name="email" placeholder=" "
+                           value="<?= htmlspecialchars($savedEmail) ?>" required autocomplete="username">
+                    <label for="email">Email address</label>
                 </div>
 
-
-                <div class="form-group">
-
-                    <label for="password">
-                        Password
-                    </label>
-
-                    <div class="password-wrapper">
-
-                        <input
-                            type="password"
-                            id="password"
-                            name="password"
-                            placeholder="••••••••"
-                            required
-                        >
-
-                        <button
-                            type="button"
-                            class="password-toggle"
-                            onclick="togglePassword()"
-                            aria-label="Show password"
-                        >
-                            👁
-                        </button>
-
-                    </div>
-
+                <div class="auth-field">
+                    <input type="password" id="password" name="password" placeholder=" "
+                           required autocomplete="current-password">
+                    <label for="password">Password</label>
+                    <button type="button" class="password-toggle" onclick="togglePassword()" aria-label="Show password">
+                        <?= icon('eye', 18) ?>
+                    </button>
                 </div>
 
-
-                <div class="login-options">
-
-                    <label class="remember-me">
-
-                        <input
-                            type="checkbox"
-                            name="remember"
-                            <?= $savedEmail !== "" ? "checked" : "" ?>
-                        >
-
+                <div class="auth-row">
+                    <label>
+                        <input type="checkbox" name="remember" <?= $savedEmail !== "" ? "checked" : "" ?>>
                         <span>Remember me</span>
-
                     </label>
-
-                    <a
-                        href="#"
-                        class="forgot-password"
-                        onclick="showForgotPassword(event)"
-                    >
-                        Forgot password?
-                    </a>
-
+                    <a href="#" onclick="event.preventDefault(); alert('Password recovery is not set up yet. Please contact the AgriHub administrator.');">Forgot password?</a>
                 </div>
 
-
-                <button
-                    type="submit"
-                    class="login-btn"
-                >
-                    Sign in to AgriHub
-                </button>
-
+                <button type="submit" class="auth-submit" id="submitBtn">Sign in</button>
             </form>
 
-
-            <div class="register-link">
-
-                Don't have an account?
-
-                <a href="register.php">
-                    Create Account
-                </a>
-
-            </div>
-
-
-            <p class="login-footer-text">
-                Powered by AgriHub • Agriculture SCM
-            </p>
-
+            <p class="auth-footer">New to AgriHub? <a href="register.php<?= $next ? '?next=cart' : '' ?>">Create an account</a></p>
         </div>
-
     </section>
 
 </div>
 
-
-<!-- FORGOT PASSWORD MODAL -->
-
-<div
-    class="modal-overlay"
-    id="forgotModal"
->
-
-    <div class="simple-modal">
-
-        <button
-            type="button"
-            class="modal-close"
-            onclick="closeForgotPassword()"
-        >
-            ×
-        </button>
-
-        <div class="modal-icon">
-            ✉️
-        </div>
-
-        <h2>Forgot Password?</h2>
-
-        <p>
-            Password recovery is not configured yet.
-            Please contact the AgriHub administrator.
-        </p>
-
-        <button
-            type="button"
-            class="modal-primary-btn"
-            onclick="closeForgotPassword()"
-        >
-            Got it
-        </button>
-
-    </div>
-
-</div>
-
-
 <script>
-
 function togglePassword() {
-
-    const passwordInput =
-        document.getElementById("password");
-
-    if (passwordInput.type === "password") {
-
-        passwordInput.type = "text";
-
-    } else {
-
-        passwordInput.type = "password";
-
-    }
+    const input = document.getElementById("password");
+    input.type = input.type === "password" ? "text" : "password";
 }
 
-
-function showForgotPassword(event) {
-
-    event.preventDefault();
-
-    document
-        .getElementById("forgotModal")
-        .classList.add("show");
-}
-
-
-function closeForgotPassword() {
-
-    document
-        .getElementById("forgotModal")
-        .classList.remove("show");
-}
-
-
-document
-    .getElementById("forgotModal")
-    .addEventListener("click", function(event) {
-
-        if (event.target === this) {
-            closeForgotPassword();
-        }
-
-    });
-
+document.getElementById("loginForm").addEventListener("submit", function () {
+    const btn = document.getElementById("submitBtn");
+    btn.disabled = true;
+    btn.textContent = "Signing in...";
+});
 </script>
 
 </body>

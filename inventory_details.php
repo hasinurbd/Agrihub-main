@@ -1,230 +1,76 @@
 <?php
 
 require_once __DIR__ . '/includes/auth_check.php';
+require_once __DIR__ . '/includes/helpers.php';
 require_once __DIR__ . '/includes/inventory_data.php';
+require_once __DIR__ . '/includes/order_data.php';
+require_once __DIR__ . '/includes/cold_store_data.php';
 
 $id = trim($_GET['id'] ?? '');
-
-$item = findInventoryById($id);
+$item = $id !== '' ? findInventoryById($id) : null;
 
 if (!$item) {
-    header('Location: inventory.php');
-    exit;
+    redirect('inventory.php');
 }
 
-$pageTitle = 'Inventory Details';
-$pageSubtitle = $item['id'] . ' — ' . $item['crop'];
+$orders = $pdo->prepare(
+    'SELECT id, buyer, quantity, amount, status FROM market_orders WHERE inventory_id = ? ORDER BY id'
+);
+$orders->execute([$id]);
+$orders = $orders->fetchAll();
+
+$pageTitle = 'Inventory: ' . $item['id'];
+$pageSubtitle = $item['crop'] . ' — batch ' . $item['batch_id'];
 
 require_once __DIR__ . '/includes/header.php';
-
 ?>
 
 <div class="details-top-actions">
-
-    <a
-        href="inventory.php"
-        class="btn btn-light"
-    >
-        ← Back to Inventory
-    </a>
-
-    <a
-        href="inventory_update.php?id=<?= urlencode($item['id']) ?>"
-        class="btn btn-primary"
-    >
-        Update Inventory
-    </a>
-
+    <a class="btn btn-light" href="inventory.php">← Back</a>
+    <a class="btn btn-primary" href="inventory_update.php?id=<?= urlencode($id) ?>">Update stock</a>
+    <a class="btn btn-light" href="market_orders.php?inventory=<?= urlencode($id) ?>">New order</a>
 </div>
 
-
-<div class="app-card details-section">
-
-    <div class="card-header">
-        <h3>Stock Information</h3>
-    </div>
-
-    <div class="card-body">
-
-        <div class="info-grid">
-
-            <div class="info-item">
-                <span>Inventory ID</span>
-
-                <strong>
-                    <?= htmlspecialchars($item['id']) ?>
-                </strong>
-            </div>
-
-
-            <div class="info-item">
-                <span>Harvest Batch</span>
-
-                <a
-                    href="batch_details.php?id=<?= urlencode($item['batch_id']) ?>"
-                    class="detail-value-link"
-                >
-                    <?= htmlspecialchars($item['batch_id']) ?>
-                </a>
-            </div>
-
-
-            <div class="info-item">
-                <span>Crop</span>
-
-                <strong>
-                    <?= htmlspecialchars($item['crop']) ?>
-                </strong>
-            </div>
-
-
-            <div class="info-item">
-                <span>Total Stock</span>
-
-                <strong>
-                    <?= number_format((float) $item['total'], 1) ?>
-                    ton
-                </strong>
-            </div>
-
-
-            <div class="info-item">
-                <span>Available Stock</span>
-
-                <strong>
-                    <?= number_format((float) $item['available'], 1) ?>
-                    ton
-                </strong>
-            </div>
-
-
-            <div class="info-item">
-                <span>Reserved Stock</span>
-
-                <strong>
-                    <?= number_format((float) $item['reserved'], 1) ?>
-                    ton
-                </strong>
-            </div>
-
-
-            <div class="info-item">
-                <span>Warehouse</span>
-
-                <strong>
-                    <?= htmlspecialchars($item['location']) ?>
-                </strong>
-            </div>
-
-
-            <div class="info-item">
-                <span>Low Stock Threshold</span>
-
-                <strong>
-                    <?= number_format((float) $item['threshold'], 1) ?>
-                    ton
-                </strong>
-            </div>
-
-
-            <div class="info-item">
-                <span>Status</span>
-
-                <?php
-                $statusClass = 'status-success';
-
-                if ($item['status'] === 'Partially Reserved') {
-                    $statusClass = 'status-warning';
-                } elseif ($item['status'] === 'Out of Stock') {
-                    $statusClass = 'status-danger';
-                }
-                ?>
-
-                <span class="status-badge <?= $statusClass ?>">
-                    <?= htmlspecialchars($item['status']) ?>
-                </span>
-
-            </div>
-
+<div class="card details-section">
+    <h3>Stock</h3>
+    <div class="detail-grid">
+        <div class="detail-item"><span class="detail-label">Total</span><span><?= e(number_format((float) $item['total'], 2)) ?> ton</span></div>
+        <div class="detail-item"><span class="detail-label">Available</span><span><?= e(number_format((float) $item['available'], 2)) ?> ton</span></div>
+        <div class="detail-item"><span class="detail-label">Reserved</span><span><?= e(number_format((float) $item['reserved'], 2)) ?> ton</span></div>
+        <div class="detail-item"><span class="detail-label">Low-stock threshold</span><span><?= e(number_format((float) $item['threshold'], 2)) ?> ton</span></div>
+        <div class="detail-item"><span class="detail-label">Location</span><span><?= e($item['location']) ?></span></div>
+        <div class="detail-item"><span class="detail-label">Cold store</span><span>
+            <?php $cs = $item['cold_store_id'] ? findColdStoreById($item['cold_store_id']) : null; ?>
+            <?php if ($cs): ?><a href="cold_store_details.php?id=<?= urlencode($cs['id']) ?>"><?= e($cs['name']) ?></a><?php else: ?>Ambient storage<?php endif; ?>
+        </span></div>
+        <div class="detail-item"><span class="detail-label">Status</span>
+            <span class="status-badge <?= inventoryStatusClass($item['status']) ?>"><?= e($item['status']) ?></span>
         </div>
-
     </div>
-
 </div>
 
-
-<div class="details-two-column">
-
-    <div class="app-card">
-
-        <div class="card-header">
-            <h3>Demand Forecast</h3>
+<div class="card details-section">
+    <h3>Orders from this stock</h3>
+    <?php if (empty($orders)): ?>
+        <p class="empty-state">No orders yet.</p>
+    <?php else: ?>
+        <div class="table-responsive">
+            <table>
+                <thead><tr><th>Order</th><th>Buyer</th><th>Quantity</th><th>Amount</th><th>Status</th></tr></thead>
+                <tbody>
+                <?php foreach ($orders as $order): ?>
+                    <tr>
+                        <td><a href="market_order_details.php?id=<?= urlencode($order['id']) ?>"><?= e($order['id']) ?></a></td>
+                        <td><?= e($order['buyer']) ?></td>
+                        <td><?= e(number_format((float) $order['quantity'], 2)) ?> ton</td>
+                        <td>৳ <?= e(number_format((float) $order['amount'], 2)) ?></td>
+                        <td><span class="status-badge <?= orderStatusClass($order['status']) ?>"><?= e($order['status']) ?></span></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
         </div>
-
-        <div class="card-body">
-
-            <p class="detail-description">
-                Review predicted demand for
-                <?= htmlspecialchars($item['crop']) ?>
-                before allocating stock.
-            </p>
-
-            <a
-                href="demand_forecast.php?crop=<?= urlencode($item['crop']) ?>"
-                class="btn btn-light"
-            >
-                View Forecast
-            </a>
-
-        </div>
-
-    </div>
-
-
-    <div class="app-card">
-
-        <div class="card-header">
-            <h3>Market Order</h3>
-        </div>
-
-        <div class="card-body">
-
-            <p class="detail-description">
-                Available stock:
-                <strong>
-                    <?= number_format((float) $item['available'], 1) ?>
-                    ton
-                </strong>.
-            </p>
-
-            <?php if ((float) $item['available'] > 0): ?>
-
-                <a
-                    href="market_orders.php?inventory=<?= urlencode($item['id']) ?>"
-                    class="btn btn-primary"
-                >
-                    Create Market Order
-                </a>
-
-            <?php else: ?>
-
-                <button
-                    type="button"
-                    class="btn btn-light"
-                    disabled
-                >
-                    Out of Stock
-                </button>
-
-            <?php endif; ?>
-
-        </div>
-
-    </div>
-
+    <?php endif; ?>
 </div>
 
-
-<?php
-require_once __DIR__ . '/includes/footer.php';
-?>
+<?php require_once __DIR__ . '/includes/footer.php'; ?>

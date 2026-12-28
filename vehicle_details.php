@@ -1,250 +1,73 @@
 <?php
 
 require_once __DIR__ . '/includes/auth_check.php';
+require_once __DIR__ . '/includes/helpers.php';
 require_once __DIR__ . '/includes/vehicle_data.php';
-require_once __DIR__ . '/includes/delivery_data.php';
 
 $id = trim($_GET['id'] ?? '');
-
-$vehicle = findVehicleById($id);
+$vehicle = $id !== '' ? findVehicleById($id) : null;
 
 if (!$vehicle) {
-    header('Location: vehicles.php');
-    exit;
+    redirect('vehicles.php');
 }
 
-$relatedDeliveries = [];
+$deliveries = $pdo->prepare(
+    'SELECT d.id, d.order_id, mo.buyer, d.delivery_date, d.status
+     FROM deliveries d
+     INNER JOIN market_orders mo ON mo.id = d.order_id
+     WHERE d.vehicle_id = ?
+     ORDER BY d.delivery_date DESC'
+);
+$deliveries->execute([$id]);
+$deliveries = $deliveries->fetchAll();
 
-foreach (getAllDeliveries() as $delivery) {
-
-    if ($delivery['vehicle_id'] === $vehicle['id']) {
-        $relatedDeliveries[] = $delivery;
-    }
-}
-
-$pageTitle = 'Vehicle Details';
-$pageSubtitle =
-    $vehicle['id'] . ' — ' . $vehicle['registration'];
+$pageTitle = 'Vehicle: ' . $vehicle['registration'];
+$pageSubtitle = $vehicle['id'] . ' — ' . $vehicle['type'];
 
 require_once __DIR__ . '/includes/header.php';
-
 ?>
 
 <div class="details-top-actions">
-
-    <a
-        href="vehicles.php"
-        class="btn btn-light"
-    >
-        ← Back to Vehicles
-    </a>
-
-
-    <div class="detail-action-group">
-
-        <a
-            href="vehicle_edit.php?id=<?= urlencode($vehicle['id']) ?>"
-            class="btn btn-primary"
-        >
-            Edit Vehicle
-        </a>
-
-        <a
-            href="iot_telematics.php?vehicle=<?= urlencode($vehicle['id']) ?>"
-            class="btn btn-light"
-        >
-            IoT Telematics
-        </a>
-
-    </div>
-
+    <a class="btn btn-light" href="vehicles.php">← Back</a>
+    <a class="btn btn-primary" href="vehicle_edit.php?id=<?= urlencode($id) ?>">Edit vehicle</a>
+    <a class="btn btn-light" href="iot_telematics.php?vehicle=<?= urlencode($id) ?>">IoT telematics</a>
 </div>
 
-
-<div class="app-card details-section">
-
-    <div class="card-header">
-        <h3>Vehicle Information</h3>
+<div class="card details-section">
+    <h3>Vehicle information</h3>
+    <div class="detail-grid">
+        <div class="detail-item"><span class="detail-label">Registration</span><span><?= e($vehicle['registration']) ?></span></div>
+        <div class="detail-item"><span class="detail-label">Type</span><span><?= e($vehicle['type']) ?></span></div>
+        <div class="detail-item"><span class="detail-label">Capacity</span><span><?= e($vehicle['capacity']) ?> ton</span></div>
+        <div class="detail-item"><span class="detail-label">Driver</span><span><?= e($vehicle['driver']) ?></span></div>
+        <div class="detail-item"><span class="detail-label">Driver phone</span><span><?= e($vehicle['phone'] ?? '—') ?></span></div>
+        <div class="detail-item"><span class="detail-label">Status</span>
+            <span class="status-badge <?= vehicleStatusClass($vehicle['status']) ?>"><?= e($vehicle['status']) ?></span></div>
     </div>
-
-
-    <div class="card-body">
-
-        <div class="info-grid">
-
-            <div class="info-item">
-                <span>Vehicle ID</span>
-                <strong><?= htmlspecialchars($vehicle['id']) ?></strong>
-            </div>
-
-            <div class="info-item">
-                <span>Registration</span>
-                <strong><?= htmlspecialchars($vehicle['registration']) ?></strong>
-            </div>
-
-            <div class="info-item">
-                <span>Vehicle Type</span>
-                <strong><?= htmlspecialchars($vehicle['type']) ?></strong>
-            </div>
-
-            <div class="info-item">
-                <span>Capacity</span>
-                <strong><?= htmlspecialchars($vehicle['capacity']) ?></strong>
-            </div>
-
-            <div class="info-item">
-                <span>Driver</span>
-                <strong><?= htmlspecialchars($vehicle['driver']) ?></strong>
-            </div>
-
-            <div class="info-item">
-                <span>Driver Phone</span>
-
-                <strong>
-                    <?= $vehicle['phone'] !== ''
-                        ? htmlspecialchars($vehicle['phone'])
-                        : '—' ?>
-                </strong>
-            </div>
-
-            <div class="info-item">
-
-                <span>Status</span>
-
-                <?php
-                $statusClass = 'status-warning';
-
-                if (
-                    in_array(
-                        $vehicle['status'],
-                        ['Active', 'Available'],
-                        true
-                    )
-                ) {
-                    $statusClass = 'status-success';
-                } elseif ($vehicle['status'] === 'In Transit') {
-                    $statusClass = 'status-info';
-                } elseif ($vehicle['status'] === 'Maintenance') {
-                    $statusClass = 'status-danger';
-                }
-                ?>
-
-                <span class="status-badge <?= $statusClass ?>">
-                    <?= htmlspecialchars($vehicle['status']) ?>
-                </span>
-
-            </div>
-
-        </div>
-
-    </div>
-
 </div>
 
-
-<div class="app-card details-section">
-
-    <div class="card-header">
-
-        <div>
-            <h3>Delivery History</h3>
-
-            <span class="card-subtitle">
-                <?= count($relatedDeliveries) ?> linked deliveries
-            </span>
-        </div>
-
-    </div>
-
-
-    <?php if (!empty($relatedDeliveries)): ?>
-
-        <div class="table-responsive">
-
-            <table class="app-table">
-
-                <thead>
-
-                <tr>
-                    <th>Delivery</th>
-                    <th>Order</th>
-                    <th>Buyer</th>
-                    <th>Driver</th>
-                    <th>Date</th>
-                    <th>Status</th>
-                    <th>Action</th>
-                </tr>
-
-                </thead>
-
-                <tbody>
-
-                <?php foreach ($relatedDeliveries as $delivery): ?>
-
-                    <tr>
-
-                        <td>
-                            <strong>
-                                <?= htmlspecialchars($delivery['id']) ?>
-                            </strong>
-                        </td>
-
-                        <td>
-                            <?= htmlspecialchars($delivery['order_id']) ?>
-                        </td>
-
-                        <td>
-                            <?= htmlspecialchars($delivery['buyer']) ?>
-                        </td>
-
-                        <td>
-                            <?= htmlspecialchars($delivery['driver']) ?>
-                        </td>
-
-                        <td>
-                            <?= htmlspecialchars($delivery['delivery_date']) ?>
-                        </td>
-
-                        <td>
-
-                            <span class="status-badge <?= $delivery['status'] === 'Delivered' ? 'status-success' : 'status-info' ?>">
-                                <?= htmlspecialchars($delivery['status']) ?>
-                            </span>
-
-                        </td>
-
-                        <td>
-
-                            <a
-                                href="delivery_details.php?id=<?= urlencode($delivery['id']) ?>"
-                                class="action-link view"
-                            >
-                                View
-                            </a>
-
-                        </td>
-
-                    </tr>
-
-                <?php endforeach; ?>
-
-                </tbody>
-
-            </table>
-
-        </div>
-
+<div class="card details-section">
+    <h3>Deliveries</h3>
+    <?php if (empty($deliveries)): ?>
+        <p class="empty-state">This vehicle has no deliveries yet.</p>
     <?php else: ?>
-
-        <div class="empty-detail-state">
-            No delivery history found for this vehicle.
+        <div class="table-responsive">
+            <table>
+                <thead><tr><th>Delivery</th><th>Order</th><th>Buyer</th><th>Date</th><th>Status</th></tr></thead>
+                <tbody>
+                <?php foreach ($deliveries as $d): ?>
+                    <tr>
+                        <td><a href="delivery_details.php?id=<?= urlencode($d['id']) ?>"><?= e($d['id']) ?></a></td>
+                        <td><?= e($d['order_id']) ?></td>
+                        <td><?= e($d['buyer']) ?></td>
+                        <td><?= e($d['delivery_date']) ?></td>
+                        <td><span class="status-badge <?= $d['status'] === 'Delivered' ? 'status-success' : 'status-info' ?>"><?= e($d['status']) ?></span></td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
         </div>
-
     <?php endif; ?>
-
 </div>
 
-
-<?php
-require_once __DIR__ . '/includes/footer.php';
-?>
+<?php require_once __DIR__ . '/includes/footer.php'; ?>

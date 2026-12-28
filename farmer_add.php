@@ -1,126 +1,21 @@
 <?php
 
 require_once __DIR__ . '/includes/auth_check.php';
-require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/helpers.php';
+require_once __DIR__ . '/includes/farmer_data.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: farmers.php');
-    exit;
+    redirect('farmers.php');
 }
 
+list($data, $error) = validateFarmer($_POST, false);
 
-$name = trim($_POST['name'] ?? '');
-$phone = trim($_POST['phone'] ?? '');
-$location = trim($_POST['location'] ?? '');
-$land = trim($_POST['land'] ?? '');
-$email = trim($_POST['email'] ?? '');
-
-
-if (
-    $name === '' ||
-    $phone === '' ||
-    $location === '' ||
-    $land === ''
-) {
-    header('Location: farmers.php?error=missing');
-    exit;
+if ($error !== '') {
+    redirect('farmers.php?error=' . urlencode($error));
 }
 
-
-if (
-    $email !== '' &&
-    !filter_var($email, FILTER_VALIDATE_EMAIL)
-) {
-    header('Location: farmers.php?error=email');
-    exit;
+if (saveFarmer(null, $data)) {
+    redirect('farmers.php?success=added');
 }
 
-
-/*
-|--------------------------------------------------------------------------
-| Generate next Farmer ID
-|--------------------------------------------------------------------------
-*/
-
-$stmt = $pdo->query("
-    SELECT
-        MAX(
-            CAST(
-                SUBSTRING(id, 2)
-                AS UNSIGNED
-            )
-        ) AS max_number
-    FROM farmers
-");
-
-$row = $stmt->fetch();
-
-$nextNumber =
-    ((int) ($row['max_number'] ?? 0)) + 1;
-
-$newId =
-    'F' .
-    str_pad(
-        $nextNumber,
-        3,
-        '0',
-        STR_PAD_LEFT
-    );
-
-
-/*
-|--------------------------------------------------------------------------
-| Insert Farmer
-|--------------------------------------------------------------------------
-*/
-
-try {
-
-    $stmt = $pdo->prepare("
-        INSERT INTO farmers
-        (
-            id,
-            name,
-            phone,
-            location,
-            land,
-            email,
-            status,
-            joined
-        )
-        VALUES
-        (
-            ?,
-            ?,
-            ?,
-            ?,
-            ?,
-            ?,
-            'active',
-            CURDATE()
-        )
-    ");
-
-    $stmt->execute([
-        $newId,
-        $name,
-        $phone,
-        $location,
-        (float) $land,
-        $email !== '' ? $email : null
-    ]);
-
-    header(
-        'Location: farmers.php?success=added'
-    );
-
-    exit;
-
-} catch (PDOException $e) {
-
-    header(
-        'Location: farmers.php?error=database'
-    );
-
-    exit;
-}
+redirect('farmers.php?error=' . urlencode('Unable to add the farmer. Email or NID may already be in use.'));

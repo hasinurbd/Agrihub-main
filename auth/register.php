@@ -1,13 +1,17 @@
 <?php
+require_once __DIR__ . '/../includes/schema_check.php';
+require_once __DIR__ . '/../includes/map_box.php';
+requireUpToDateDatabase();
 session_start();
 
-require_once "../config/db.php";
+require_once __DIR__ . "/../config/db.php";
 
 if (isset($_SESSION["user_id"])) {
     header("Location: ../dashboard.php");
     exit;
 }
 
+$next = ($_POST["next"] ?? $_GET["next"] ?? "") === "cart" ? "cart" : "";
 $error = "";
 $success = "";
 
@@ -71,7 +75,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     password,
                     role
                 )
-                VALUES (?, ?, ?, ?, 'Admin')
+                VALUES (?, ?, ?, ?, 'User')
             ");
 
             $stmt->execute([
@@ -82,7 +86,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             ]);
 
             header(
-                "Location: login.php?registered=1"
+                "Location: login.php?registered=1" . ($next ? "&next=cart" : "")
             );
 
             exit;
@@ -93,260 +97,80 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-
     <meta charset="UTF-8">
-
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
-
-    <title>Create Account | AgriHub</title>
-
-    <link rel="stylesheet"
-          href="../assets/css/style.css">
-
-    <style>
-
-        .register-page {
-            min-height: 100vh;
-
-            display: flex;
-            align-items: center;
-            justify-content: center;
-
-            padding: 40px 20px;
-
-            background:
-                linear-gradient(
-                    135deg,
-                    #009448,
-                    #08b84f
-                );
-        }
-
-        .register-card {
-            width: 100%;
-            max-width: 520px;
-
-            padding: 38px;
-
-            border-radius: 16px;
-
-            background: white;
-
-            box-shadow:
-                0 20px 60px rgba(0, 0, 0, 0.15);
-        }
-
-        .register-header {
-            margin-bottom: 30px;
-
-            text-align: center;
-        }
-
-        .register-logo {
-            width: 48px;
-            height: 48px;
-
-            margin: 0 auto 15px;
-
-            display: flex;
-            align-items: center;
-            justify-content: center;
-
-            border-radius: 10px;
-
-            background: #08b84f;
-
-            color: white;
-
-            font-size: 20px;
-            font-weight: bold;
-        }
-
-        .register-header h1 {
-            margin-bottom: 7px;
-
-            font-size: 26px;
-        }
-
-        .register-header p {
-            color: #7c847f;
-
-            font-size: 13px;
-        }
-
-        .register-btn {
-            width: 100%;
-            height: 49px;
-
-            margin-top: 5px;
-
-            border: none;
-            border-radius: 7px;
-
-            background: #08b84f;
-
-            color: white;
-
-            font-size: 14px;
-            font-weight: bold;
-
-            cursor: pointer;
-        }
-
-        .register-btn:hover {
-            background: #079c44;
-        }
-
-        .back-login {
-            display: block;
-
-            margin-top: 22px;
-
-            text-align: center;
-
-            color: #08a948;
-
-            text-decoration: none;
-
-            font-size: 13px;
-            font-weight: 600;
-        }
-
-        .back-login:hover {
-            text-decoration: underline;
-        }
-
-    </style>
-
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create account | AgriHub</title>
+    <link rel="icon" type="image/png" href="../assets/images/agrihub-logo.png">
+    <link rel="stylesheet" href="../assets/css/fonts.css?v=1">
+    <link rel="stylesheet" href="../assets/map/agri-map.css?v=3">
+    <link rel="stylesheet" href="../assets/css/login.css?v=3">
+    <script src="../assets/map/agri-map.js?v=3" defer></script>
 </head>
 
-<body>
+<body class="login-page">
 
-<div class="register-page">
+<div class="auth-shell">
 
-    <div class="register-card">
-
-        <div class="register-header">
-
-            <div class="register-logo">
-                A
-            </div>
-
-            <h1>Create your account</h1>
-
-            <p>
-                Register to access the AgriHub management system.
-            </p>
-
+    <section class="auth-visual">
+        <?= mapBox(['class' => 'auth-map', 'plain' => true, 'base' => '../']) ?>
+        <div class="auth-visual-copy">
+            <h2>Every farm, cold store and truck on one map</h2>
+            <p>Farmers, harvests, cold storage, orders and deliveries across Bangladesh.</p>
         </div>
+    </section>
 
+    <section class="auth-panel">
+        <a class="login-back" href="../index.php">Back to home</a>
 
-        <?php if ($error !== ""): ?>
+        <div class="auth-card">
+            <img class="auth-logo" src="../assets/images/agrihub-logo.png" alt="AgriHub">
+            <h1>Create your account</h1>
+            <p class="auth-sub">You can start adding farmers and harvests right after.</p>
 
-            <div class="alert-error">
-                <?= htmlspecialchars($error) ?>
-            </div>
+            <?php if ($error !== ""): ?>
+                <div class="auth-error" role="alert"><?= htmlspecialchars($error) ?></div>
+            <?php endif; ?>
 
-        <?php endif; ?>
+            <form method="POST" action="register.php">
+                <input type="hidden" name="next" value="<?= $next ?>">
 
+                <div class="auth-field">
+                    <input type="text" id="full_name" name="full_name" placeholder=" "
+                           value="<?= htmlspecialchars($fullName) ?>" required autocomplete="name">
+                    <label for="full_name">Full name</label>
+                </div>
 
-        <form method="POST"
-              action="register.php">
+                <div class="auth-field">
+                    <input type="email" id="email" name="email" placeholder=" "
+                           value="<?= htmlspecialchars($email) ?>" required autocomplete="email">
+                    <label for="email">Email address</label>
+                </div>
 
-            <div class="form-group">
+                <div class="auth-field">
+                    <input type="tel" id="phone" name="phone" placeholder=" "
+                           value="<?= htmlspecialchars($phone) ?>" required autocomplete="tel">
+                    <label for="phone">Phone number</label>
+                </div>
 
-                <label>Full Name</label>
+                <div class="auth-field">
+                    <input type="password" id="password" name="password" placeholder=" "
+                           minlength="6" required autocomplete="new-password">
+                    <label for="password">Password, at least 6 characters</label>
+                </div>
 
-                <input
-                    type="text"
-                    name="full_name"
-                    placeholder="Enter your full name"
-                    value="<?= htmlspecialchars($fullName) ?>"
-                    required
-                >
+                <div class="auth-field">
+                    <input type="password" id="confirm_password" name="confirm_password" placeholder=" "
+                           minlength="6" required autocomplete="new-password">
+                    <label for="confirm_password">Password again</label>
+                </div>
 
-            </div>
+                <button type="submit" class="auth-submit">Create account</button>
+            </form>
 
-
-            <div class="form-group">
-
-                <label>Email</label>
-
-                <input
-                    type="email"
-                    name="email"
-                    placeholder="you@example.com"
-                    value="<?= htmlspecialchars($email) ?>"
-                    required
-                >
-
-            </div>
-
-
-            <div class="form-group">
-
-                <label>Phone Number</label>
-
-                <input
-                    type="text"
-                    name="phone"
-                    placeholder="+880 1XXXXXXXXX"
-                    value="<?= htmlspecialchars($phone) ?>"
-                    required
-                >
-
-            </div>
-
-
-            <div class="form-group">
-
-                <label>Password</label>
-
-                <input
-                    type="password"
-                    name="password"
-                    placeholder="Minimum 6 characters"
-                    required
-                >
-
-            </div>
-
-
-            <div class="form-group">
-
-                <label>Confirm Password</label>
-
-                <input
-                    type="password"
-                    name="confirm_password"
-                    placeholder="Enter password again"
-                    required
-                >
-
-            </div>
-
-
-            <button
-                type="submit"
-                class="register-btn"
-            >
-                Register
-            </button>
-
-        </form>
-
-
-        <a
-            href="login.php"
-            class="back-login"
-        >
-            ← Back to Login
-        </a>
-
-    </div>
+            <p class="auth-footer">Already have an account? <a href="login.php<?= $next ? '?next=cart' : '' ?>">Sign in</a></p>
+        </div>
+    </section>
 
 </div>
 

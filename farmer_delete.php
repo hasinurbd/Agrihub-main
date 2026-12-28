@@ -1,64 +1,19 @@
 <?php
 
 require_once __DIR__ . '/includes/auth_check.php';
-require_once __DIR__ . '/config/db.php';
+require_once __DIR__ . '/includes/helpers.php';
+require_once __DIR__ . '/includes/farmer_data.php';
 
 $id = trim($_GET['id'] ?? '');
 
-if ($id === '') {
-    header('Location: farmers.php');
-    exit;
+if ($id === '' || !findFarmerById($id)) {
+    redirect('farmers.php');
 }
 
-
-/*
-|--------------------------------------------------------------------------
-| Check Farmer Exists
-|--------------------------------------------------------------------------
-*/
-
-$stmt = $pdo->prepare("
-    SELECT id
-    FROM farmers
-    WHERE id = ?
-    LIMIT 1
-");
-
-$stmt->execute([$id]);
-
-if (!$stmt->fetch()) {
-
-    header('Location: farmers.php');
-    exit;
+if (deleteFarmer($id)) {
+    redirect('farmers.php?success=deleted');
 }
 
-
-/*
-|--------------------------------------------------------------------------
-| Delete Farmer
-|--------------------------------------------------------------------------
-*/
-
-try {
-
-    $stmt = $pdo->prepare("
-        DELETE FROM farmers
-        WHERE id = ?
-    ");
-
-    $stmt->execute([$id]);
-
-    header(
-        'Location: farmers.php?success=deleted'
-    );
-
-    exit;
-
-} catch (PDOException $e) {
-
-    header(
-        'Location: farmers.php?error=delete'
-    );
-
-    exit;
-}
+redirect('farmers.php?error=' . urlencode(
+    'This farmer cannot be deleted because they have crops or bookings.'
+));

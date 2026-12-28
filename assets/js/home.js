@@ -1,0 +1,146 @@
+/* Public pages: language, light/dark, product filter and the cart. */
+(function () {
+    "use strict";
+
+    var BN = {
+        "Home": "হোম",
+        "Cart": "কার্ট",
+        "Login": "লগইন",
+        "My dashboard": "আমার ড্যাশবোর্ড",
+        "Log out": "লগআউট",
+        "Shop fresh produce": "তাজা পণ্য কিনুন",
+        "All": "সব", "Vegetables": "সবজি", "Fruits & Berries": "ফল", "Grains & Cereals": "শস্য",
+        "Dairy & Cold Chain": "দুগ্ধজাত", "Oils & Seeds": "তেল ও বীজ",
+        "Add to cart": "কার্টে যোগ করুন",
+        "Show all products": "সব পণ্য দেখুন",
+        "Nothing is on sale right now. Products appear here as soon as they are listed.": "এখন কিছু বিক্রি হচ্ছে না। পণ্য যোগ করা হলেই এখানে দেখা যাবে।",
+        "Your cart": "আপনার কার্ট",
+        "Order placed. We will call you to confirm it.": "অর্ডার দেওয়া হয়েছে। নিশ্চিত করতে আমরা আপনাকে ফোন করব।",
+        "Your cart is empty. Add something from the produce list.": "আপনার কার্ট খালি। পণ্যের তালিকা থেকে কিছু যোগ করুন।",
+        "See fresh produce": "তাজা পণ্য দেখুন",
+        "Update": "আপডেট", "Remove": "বাদ দিন", "Total": "মোট",
+        "Log in to place your order. Your cart will still be here.": "অর্ডার দিতে লগইন করুন। কার্টের পণ্য থেকে যাবে।",
+        "Log in to order": "লগইন করে অর্ডার দিন",
+        "Name": "নাম", "Phone number": "ফোন নম্বর", "District": "জেলা", "Address": "ঠিকানা",
+        "Place order": "অর্ডার দিন",
+        "You pay when the order is delivered.": "পণ্য হাতে পেয়ে টাকা দেবেন।",
+        "Your orders": "আপনার অর্ডার",
+        "New": "নতুন", "Confirmed": "নিশ্চিত", "Delivered": "ডেলিভারি হয়েছে", "Cancelled": "বাতিল",
+        "Skip to content": "মূল অংশে যান",
+        "How it works": "কীভাবে কাজ করে",
+        "Features": "সুবিধা",
+        "Contact": "যোগাযোগ",
+        "Follow every harvest from field to market": "মাঠ থেকে বাজার, প্রতিটি ফসলের খোঁজ রাখুন",
+        "AgriHub keeps farmers, quality checks, cold storage, orders and deliveries in one place, for teams working anywhere in Bangladesh.": "কৃষক, মান যাচাই, হিমাগার, অর্ডার ও ডেলিভারি, সব এক জায়গায়। বাংলাদেশের যেকোনো প্রান্তে কাজ করা দলের জন্য।",
+        "Create an account": "অ্যাকাউন্ট খুলুন",
+        "Fresh produce on sale": "এখন যা বিক্রি হচ্ছে",
+        "Every lot shows where it comes from, how much is left and its price today.": "প্রতিটি পণ্য কোন জেলার, কতটুকু আছে এবং আজকের দাম কত, সব দেখা যায়।",
+        "From a field in Bogura to a shop in Dhaka": "বগুড়ার মাঠ থেকে ঢাকার দোকান",
+        "Register the farm": "খামার নিবন্ধন করুন",
+        "Add the farmer, their land and their crops. Each record gets its own ID.": "কৃষক, জমি ও ফসলের তথ্য দিন। প্রতিটি তথ্যের নিজস্ব আইডি থাকে।",
+        "Check the harvest": "ফসল যাচাই করুন",
+        "Log each batch, then grade it. Only approved batches can be sold.": "প্রতিটি ব্যাচ লিখে রাখুন, তারপর গ্রেড দিন। শুধু অনুমোদিত ব্যাচ বিক্রি করা যায়।",
+        "Store and sell": "মজুদ ও বিক্রি করুন",
+        "Approved stock goes to a warehouse or cold store. An order reserves what it needs.": "অনুমোদিত পণ্য গুদাম বা হিমাগারে যায়। অর্ডার এলে প্রয়োজনীয় পরিমাণ সংরক্ষিত হয়।",
+        "Deliver and invoice": "ডেলিভারি ও ইনভয়েস",
+        "Put the order on a vehicle, mark it delivered and send the buyer a PDF invoice.": "অর্ডার গাড়িতে তুলুন, পৌঁছালে চিহ্নিত করুন এবং ক্রেতাকে পিডিএফ ইনভয়েস পাঠান।",
+        "What your team can do": "আপনার দল যা করতে পারবে",
+        "At the farm": "খামারে",
+        "Keep farmer profiles, land and crop calendars": "কৃষকের প্রোফাইল, জমি ও ফসলের সময়সূচি রাখুন",
+        "Book tractors, harvesters and irrigation sets": "ট্রাক্টর, হারভেস্টার ও সেচযন্ত্র বুক করুন",
+        "Schedule visits with crop experts": "কৃষি বিশেষজ্ঞের পরামর্শের সময় ঠিক করুন",
+        "In the store": "গুদামে",
+        "See available and reserved stock at a glance": "কতটুকু আছে ও কতটুকু সংরক্ষিত, এক নজরে দেখুন",
+        "Get an alert when a cold store leaves its safe range": "হিমাগারের তাপমাত্রা নিরাপদ সীমার বাইরে গেলে সতর্কতা পান",
+        "Compare crop prices and expected demand": "ফসলের দাম ও সম্ভাব্য চাহিদা তুলনা করুন",
+        "On the road": "পথে",
+        "Assign a vehicle and driver to each order": "প্রতিটি অর্ডারে গাড়ি ও চালক ঠিক করুন",
+        "See vehicles and open orders on the 3D map": "থ্রিডি মানচিত্রে গাড়ি ও চলমান অর্ডার দেখুন",
+        "Watch speed and cargo temperature": "গতি ও পণ্যের তাপমাত্রা দেখুন",
+        "Talk to us": "আমাদের সঙ্গে কথা বলুন",
+        "Ask a question, or tell us what your farm, store or shop needs.": "প্রশ্ন করুন, অথবা আপনার খামার, গুদাম বা দোকানের কী দরকার তা জানান।",
+        "United City, Badda, Dhaka": "ইউনাইটেড সিটি, বাড্ডা, ঢাকা",
+        "Back to top": "উপরে ফিরুন"
+    };
+
+    var lang = localStorage.getItem("agrihub_lang") === "bn" ? "bn" : "en";
+
+    function setLang(next) {
+        lang = next;
+        document.documentElement.lang = lang;
+        document.querySelectorAll("[data-t]").forEach(function (el) {
+            if (!el.dataset.en) el.dataset.en = el.textContent;
+            el.textContent = lang === "bn" ? el.dataset.bn || BN[el.dataset.en] || el.dataset.en : el.dataset.en;
+        });
+        document.querySelectorAll("[data-lang]").forEach(function (b) {
+            b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
+        });
+        localStorage.setItem("agrihub_lang", lang);
+    }
+    document.querySelectorAll("[data-lang]").forEach(function (b) {
+        b.addEventListener("click", function () { setLang(b.dataset.lang); });
+    });
+
+    document.getElementById("themeToggle").addEventListener("click", function () {
+        var dark = document.body.classList.toggle("theme-dark");
+        localStorage.setItem("agrihub_theme", dark ? "dark" : "light");
+    });
+
+    /* ---------- Product filter ---------- */
+
+    var lots = Array.from(document.querySelectorAll(".lot"));
+    var tabs = Array.from(document.querySelectorAll("#produceTabs button"));
+    var more = document.getElementById("showAll");
+    var FIRST = 8;
+
+    function filter(category, all) {
+        var match = lots.filter(function (lot) { return !category || lot.dataset.category === category; });
+        lots.forEach(function (lot) { lot.hidden = true; });
+        match.forEach(function (lot, i) { lot.hidden = !all && i >= FIRST; });
+        tabs.forEach(function (tab) { tab.setAttribute("aria-pressed", String(tab.dataset.category === category)); });
+        more.hidden = all || match.length <= FIRST;
+        more.onclick = function () { filter(category, true); };
+    }
+    if (more) {
+        tabs.forEach(function (tab) { tab.addEventListener("click", function () { filter(tab.dataset.category, false); }); });
+        filter("", false);
+    }
+
+    /* ---------- Cart ---------- */
+
+    var toast = document.getElementById("toast");
+    var toastTimer;
+
+    function say(text, bad) {
+        toast.textContent = text;
+        toast.classList.toggle("is-bad", !!bad);
+        toast.hidden = false;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toast.hidden = true; }, 3500);
+    }
+
+    // "Add to cart" buttons in the list and in the map's card.
+    document.addEventListener("click", function (event) {
+        var button = event.target.closest("[data-add]");
+        if (!button) return;
+        event.preventDefault();
+        button.disabled = true;
+        fetch("cart.php", {
+            method: "POST",
+            credentials: "same-origin",
+            body: new URLSearchParams({ action: "add", id: button.dataset.add, reply: "json" })
+        }).then(function (response) { return response.json(); }).then(function (result) {
+            var badge = document.getElementById("cartCount");
+            badge.textContent = result.count;
+            badge.hidden = !result.count;
+            say(result.error || (lang === "bn" ? "কার্টে যোগ হয়েছে।" : "Added to your cart."), result.error);
+        }).catch(function () {
+            say(lang === "bn" ? "যোগ করা যায়নি। আবার চেষ্টা করুন।" : "Could not add it. Please try again.", true);
+        }).then(function () { button.disabled = false; });
+    });
+
+    // The Back button can show an old copy of this page with the wrong login button or cart.
+    window.addEventListener("pageshow", function (event) { if (event.persisted) location.reload(); });
+
+    setLang(lang);
+})();

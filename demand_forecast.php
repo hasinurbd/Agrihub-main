@@ -1,438 +1,174 @@
 <?php
 
 require_once __DIR__ . '/includes/auth_check.php';
+require_once __DIR__ . '/includes/helpers.php';
 require_once __DIR__ . '/includes/forecast_data.php';
 
 $forecasts = getDemandForecasts();
 
-$selectedCrop = trim($_GET['crop'] ?? 'All');
+// Filter by crop with ?crop=Aman Rice (or All).
+$cropFilter = trim($_GET['crop'] ?? '');
+$shown = $cropFilter === ''
+    ? $forecasts
+    : array_values(array_filter($forecasts, function ($f) use ($cropFilter) {
+        return strcasecmp($f['crop'], $cropFilter) === 0;
+    }));
 
-$validCrops = [
-    'All',
-    'Aman Rice',
-    'Wheat',
-    'Potato',
-    'Lentil',
-    'Maize'
-];
+// Totals for the cards (always across all crops).
+$currentTotal = array_sum(array_column($forecasts, 'current'));
+$predictedTotal = array_sum(array_column($forecasts, 'predicted'));
+$growth = $currentTotal > 0 ? (($predictedTotal - $currentTotal) / $currentTotal) * 100 : 0;
+$avgConfidence = count($forecasts) ? array_sum(array_column($forecasts, 'confidence')) / count($forecasts) : 0;
 
-if (!in_array($selectedCrop, $validCrops, true)) {
-    $selectedCrop = 'All';
+// Longest bar in the chart = 100%.
+$maxValue = 0;
+foreach ($shown as $f) {
+    $maxValue = max($maxValue, (float) $f['current'], (float) $f['predicted']);
+}
+
+function pct($value, $max)
+{
+    return $max > 0 ? round(((float) $value / $max) * 100, 1) : 0;
 }
 
 $pageTitle = 'Demand Forecast';
-$pageSubtitle = 'AI-based crop demand prediction';
+$pageSubtitle = 'Crop demand: current vs predicted (metric tons)';
 
 require_once __DIR__ . '/includes/header.php';
-
-
-$displayForecasts = $forecasts;
-
-if ($selectedCrop !== 'All') {
-
-    $displayForecasts = array_values(
-        array_filter(
-            $forecasts,
-            function ($forecast) use ($selectedCrop) {
-                return $forecast['crop'] === $selectedCrop;
-            }
-        )
-    );
-}
-
-
-/*
-|--------------------------------------------------------------------------
-| Chart maximum
-|--------------------------------------------------------------------------
-*/
-
-$maxDemand = 1;
-
-foreach ($forecasts as $forecast) {
-
-    $maxDemand = max(
-        $maxDemand,
-        $forecast['current'],
-        $forecast['predicted']
-    );
-}
-
-
-/*
-|--------------------------------------------------------------------------
-| Summary
-|--------------------------------------------------------------------------
-*/
-
-$totalCurrent = 0;
-$totalPredicted = 0;
-$totalConfidence = 0;
-
-foreach ($forecasts as $forecast) {
-
-    $totalCurrent += $forecast['current'];
-    $totalPredicted += $forecast['predicted'];
-    $totalConfidence += $forecast['confidence'];
-}
-
-$averageConfidence =
-    count($forecasts) > 0
-        ? round($totalConfidence / count($forecasts))
-        : 0;
-
-$growth =
-    $totalCurrent > 0
-        ? (($totalPredicted - $totalCurrent) / $totalCurrent) * 100
-        : 0;
-
 ?>
 
-
-<!-- SUMMARY -->
-
-<div class="forecast-summary-grid">
-
-    <div class="forecast-summary-card">
-
-        <span>Current Demand</span>
-
-        <strong>
-            <?= number_format($totalCurrent) ?> ton
-        </strong>
-
-        <small>
-            Across 5 major crops
-        </small>
-
+<div class="dashboard-grid">
+    <div class="prototype-stat-card">
+        <div class="prototype-stat-icon"><?= icon('batch', 22) ?></div>
+        <div class="prototype-stat-info">
+            <small>Current demand</small>
+            <strong><?= e(number_format($currentTotal)) ?> ton</strong>
+            <small>across <?= count($forecasts) ?> crops</small>
+        </div>
     </div>
-
-
-    <div class="forecast-summary-card">
-
-        <span>Predicted Demand</span>
-
-        <strong>
-            <?= number_format($totalPredicted) ?> ton
-        </strong>
-
-        <small>
-            Next forecast period
-        </small>
-
+    <div class="prototype-stat-card">
+        <div class="prototype-stat-icon"><?= icon('forecast', 22) ?></div>
+        <div class="prototype-stat-info">
+            <small>Predicted demand</small>
+            <strong><?= e(number_format($predictedTotal)) ?> ton</strong>
+            <small>next forecast period</small>
+        </div>
     </div>
-
-
-    <div class="forecast-summary-card">
-
-        <span>Expected Growth</span>
-
-        <strong>
-            +<?= number_format($growth, 1) ?>%
-        </strong>
-
-        <small>
-            Compared with current demand
-        </small>
-
+    <div class="prototype-stat-card">
+        <div class="prototype-stat-icon"><?= icon('chevron', 22) ?></div>
+        <div class="prototype-stat-info">
+            <small>Expected growth</small>
+            <strong class="<?= $growth >= 0 ? 'status-success' : 'status-danger' ?>">
+                <?= e(($growth >= 0 ? '+' : '') . number_format($growth, 1)) ?>%
+            </strong>
+            <small>compared with current demand</small>
+        </div>
     </div>
-
-
-    <div class="forecast-summary-card">
-
-        <span>Avg. Confidence</span>
-
-        <strong>
-            <?= $averageConfidence ?>%
-        </strong>
-
-        <small>
-            Forecast confidence
-        </small>
-
+    <div class="prototype-stat-card">
+        <div class="prototype-stat-icon"><?= icon('check-badge', 22) ?></div>
+        <div class="prototype-stat-info">
+            <small>Average confidence</small>
+            <strong><?= e(number_format($avgConfidence, 0)) ?>%</strong>
+            <small>forecast confidence</small>
+        </div>
     </div>
-
 </div>
 
-
-<!-- FILTERS -->
-
-<div class="forecast-toolbar">
-
-    <div class="filter-buttons forecast-filters">
-
-        <?php foreach ($validCrops as $crop): ?>
-
-            <a
-                href="demand_forecast.php?crop=<?= urlencode($crop) ?>"
-                class="filter-btn <?= $selectedCrop === $crop ? 'active' : '' ?>"
-            >
-                <?= htmlspecialchars($crop) ?>
+<div class="page-toolbar">
+    <div class="filter-buttons">
+        <a href="demand_forecast.php" class="filter-btn <?= $cropFilter === '' ? 'active' : '' ?>">All crops</a>
+        <?php foreach ($forecasts as $f): ?>
+            <a href="demand_forecast.php?crop=<?= urlencode($f['crop']) ?>"
+               class="filter-btn <?= strcasecmp($cropFilter, $f['crop']) === 0 ? 'active' : '' ?>">
+                <?= e($f['crop']) ?>
             </a>
-
         <?php endforeach; ?>
-
     </div>
-
-
-    <div class="forecast-toolbar-actions">
-
-        <a
-            href="price_trends.php<?= $selectedCrop !== 'All' ? '?crop=' . urlencode($selectedCrop) : '' ?>"
-            class="btn btn-light"
-        >
-            View Market Prices
-        </a>
-
-        <a
-            href="market_orders.php<?= $selectedCrop !== 'All' ? '?crop=' . urlencode($selectedCrop) : '' ?>"
-            class="btn btn-primary"
-        >
-            + Create Market Order
-        </a>
-
+    <div class="toolbar-right">
+        <a class="btn btn-light" href="price_trends.php">View market prices</a>
+        <a class="btn btn-primary" href="market_orders.php">+ New market order</a>
     </div>
-
 </div>
 
-
-<!-- CHART -->
-
-<div class="app-card forecast-chart-card">
-
+<div class="card">
     <div class="card-header">
-
         <div>
-            <h3>Demand Comparison</h3>
-
-            <span class="card-subtitle">
-                Current vs predicted demand in metric tons
-            </span>
+            <h3>Demand comparison</h3>
+            <p class="card-subtitle">Each row shows current demand (dark) and predicted demand (light).</p>
         </div>
-
-
         <div class="chart-legend">
-
-            <span>
-                <i class="legend-dot current"></i>
-                Current
-            </span>
-
-            <span>
-                <i class="legend-dot predicted"></i>
-                Predicted
-            </span>
-
+            <span class="legend-item"><span class="legend-dot" style="background:var(--green-900)"></span>Current</span>
+            <span class="legend-item"><span class="legend-dot" style="background:var(--green-500)"></span>Predicted</span>
         </div>
-
     </div>
 
+    <?php if (empty($shown)): ?>
+        <p class="empty-state">No forecast data for this crop.</p>
+    <?php endif; ?>
 
-    <div class="card-body">
-
-        <div class="forecast-chart">
-
-            <?php foreach ($displayForecasts as $forecast): ?>
-
-                <?php
-
-                $currentHeight =
-                    ($forecast['current'] / $maxDemand) * 100;
-
-                $predictedHeight =
-                    ($forecast['predicted'] / $maxDemand) * 100;
-
-                ?>
-
-                <div class="forecast-chart-group">
-
-                    <div class="forecast-bars">
-
-                        <div class="forecast-bar-wrap">
-
-                            <span class="forecast-bar-value">
-                                <?= number_format($forecast['current']) ?>
-                            </span>
-
-                            <div
-                                class="forecast-bar current"
-                                style="height: <?= $currentHeight ?>%;"
-                            ></div>
-
-                        </div>
-
-
-                        <div class="forecast-bar-wrap">
-
-                            <span class="forecast-bar-value">
-                                <?= number_format($forecast['predicted']) ?>
-                            </span>
-
-                            <div
-                                class="forecast-bar predicted"
-                                style="height: <?= $predictedHeight ?>%;"
-                            ></div>
-
-                        </div>
-
+    <?php foreach ($shown as $f): ?>
+        <div class="demand-row">
+            <div class="demand-label">
+                <strong><?= e($f['crop']) ?></strong>
+                <small><?= e($f['region'] ?? '') ?></small>
+            </div>
+            <div class="demand-bars">
+                <div class="demand-bar-line">
+                    <div class="demand-bar-track">
+                        <div class="demand-bar-fill current" style="width: <?= pct($f['current'], $maxValue) ?>%"></div>
                     </div>
-
-
-                    <span class="forecast-chart-label">
-                        <?= htmlspecialchars($forecast['crop']) ?>
-                    </span>
-
+                    <span class="demand-value"><?= e(number_format((float) $f['current'])) ?></span>
                 </div>
-
-            <?php endforeach; ?>
-
+                <div class="demand-bar-line">
+                    <div class="demand-bar-track">
+                        <div class="demand-bar-fill predicted" style="width: <?= pct($f['predicted'], $maxValue) ?>%"></div>
+                    </div>
+                    <span class="demand-value"><?= e(number_format((float) $f['predicted'])) ?></span>
+                </div>
+            </div>
         </div>
-
-    </div>
-
+    <?php endforeach; ?>
 </div>
 
-
-<!-- FORECAST TABLE -->
-
-<div class="app-card">
-
-    <div class="card-header">
-
-        <div>
-            <h3>Forecast Details</h3>
-
-            <span class="card-subtitle">
-                Regional crop demand predictions
-            </span>
-        </div>
-
-    </div>
-
-
-    <div class="table-responsive">
-
-        <table class="app-table">
-
-            <thead>
-
+<div class="table-responsive dashboard-section">
+    <table>
+        <thead>
             <tr>
                 <th>Crop</th>
-                <th>Current Demand</th>
-                <th>Predicted Demand</th>
+                <th>Region</th>
+                <th>Current (ton)</th>
+                <th>Predicted (ton)</th>
                 <th>Change</th>
                 <th>Confidence</th>
-                <th>Primary Market</th>
-                <th>Actions</th>
+                <th>Action</th>
             </tr>
-
-            </thead>
-
-
-            <tbody>
-
-            <?php foreach ($displayForecasts as $forecast): ?>
-
-                <?php
-
-                $change =
-                    $forecast['predicted'] -
-                    $forecast['current'];
-
-                $changePercent =
-                    $forecast['current'] > 0
-                        ? ($change / $forecast['current']) * 100
-                        : 0;
-
-                ?>
-
-                <tr>
-
-                    <td>
-                        <strong>
-                            <?= htmlspecialchars($forecast['crop']) ?>
-                        </strong>
-                    </td>
-
-                    <td>
-                        <?= number_format($forecast['current']) ?>
-                        ton
-                    </td>
-
-                    <td>
-                        <?= number_format($forecast['predicted']) ?>
-                        ton
-                    </td>
-
-                    <td>
-
-                        <span class="forecast-growth">
-                            ↑
-                            <?= number_format($changePercent, 1) ?>%
-                        </span>
-
-                    </td>
-
-                    <td>
-
-                        <div class="confidence-cell">
-
-                            <strong>
-                                <?= $forecast['confidence'] ?>%
-                            </strong>
-
-                            <div class="confidence-track">
-
-                                <div
-                                    class="confidence-fill"
-                                    style="width: <?= $forecast['confidence'] ?>%;"
-                                ></div>
-
-                            </div>
-
-                        </div>
-
-                    </td>
-
-                    <td>
-                        <?= htmlspecialchars($forecast['region']) ?>
-                    </td>
-
-                    <td>
-
-                        <div class="action-buttons">
-
-                            <a
-                                href="price_trends.php?crop=<?= urlencode($forecast['crop']) ?>"
-                                class="action-link view"
-                            >
-                                Prices
-                            </a>
-
-                            <a
-                                href="market_orders.php?crop=<?= urlencode($forecast['crop']) ?>"
-                                class="action-link order"
-                            >
-                                Order
-                            </a>
-
-                        </div>
-
-                    </td>
-
-                </tr>
-
-            <?php endforeach; ?>
-
-            </tbody>
-
-        </table>
-
-    </div>
-
+        </thead>
+        <tbody>
+        <?php foreach ($shown as $f):
+            $change = (float) $f['current'] > 0 ? (($f['predicted'] - $f['current']) / $f['current']) * 100 : 0; ?>
+            <tr>
+                <td><strong><?= e($f['crop']) ?></strong></td>
+                <td><?= e($f['region'] ?? '—') ?></td>
+                <td><?= e(number_format((float) $f['current'])) ?></td>
+                <td><?= e(number_format((float) $f['predicted'])) ?></td>
+                <td class="<?= $change >= 0 ? 'status-success' : 'status-danger' ?>">
+                    <?= e(($change >= 0 ? '+' : '') . number_format($change, 1)) ?>%
+                </td>
+                <td>
+                    <div class="confidence-cell">
+                        <div class="confidence-track"><div class="confidence-fill" style="width: <?= (int) $f['confidence'] ?>%"></div></div>
+                        <span><?= e((int) $f['confidence']) ?>%</span>
+                    </div>
+                </td>
+                <td>
+                    <a class="action-link" href="market_orders.php?crop=<?= urlencode(
+                        $f['crop_id']
+                    ) ?>">Order</a>
+                </td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
 </div>
 
-
-<?php
-require_once __DIR__ . '/includes/footer.php';
-?>
+<?php require_once __DIR__ . '/includes/footer.php'; ?>

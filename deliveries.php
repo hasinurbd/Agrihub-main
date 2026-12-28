@@ -1,500 +1,174 @@
 <?php
 
 require_once __DIR__ . '/includes/auth_check.php';
+require_once __DIR__ . '/includes/helpers.php';
 require_once __DIR__ . '/includes/delivery_data.php';
-require_once __DIR__ . '/includes/order_data.php';
-require_once __DIR__ . '/includes/vehicle_data.php';
-
 
 $deliveries = getAllDeliveries();
-$orders = getAllMarketOrders();
+
+// Opened from an order with ?order=ORD001.
+$orderFilter = trim($_GET['order'] ?? '');
+
+if ($orderFilter !== '') {
+    $deliveries = array_values(array_filter($deliveries, function ($d) use ($orderFilter) {
+        return $d['order_id'] === $orderFilter;
+    }));
+}
+
+// Orders that can be sent: still open and without a delivery yet.
+$openOrders = array_filter(getAllMarketOrders(), function ($order) use ($pdo) {
+    return $order['status'] === 'Processing' && !findDeliveryByOrder($order['id']);
+});
+
 $vehicles = getAllVehicles();
 
-$selectedOrder = trim($_GET['order'] ?? '');
-$success = trim($_GET['success'] ?? '');
-$error = trim($_GET['error'] ?? '');
+$successMessages = [
+    'added'   => 'Delivery created. The vehicle is now on its way.',
+    'updated' => 'Delivery updated successfully.',
+];
+
+$success = $successMessages[$_GET['success'] ?? ''] ?? '';
+$error = $_GET['error'] ?? '';
 
 $pageTitle = 'Deliveries';
-$pageSubtitle = count($deliveries) . ' delivery records';
+$pageSubtitle = count($deliveries) . ' deliveries';
 
 require_once __DIR__ . '/includes/header.php';
-
 ?>
 
-
-<?php if ($success === 'added'): ?>
-
-    <div class="flash-message flash-success">
-        Delivery created successfully.
-    </div>
-
-<?php elseif ($success === 'updated'): ?>
-
-    <div class="flash-message flash-success">
-        Delivery updated successfully.
-    </div>
-
+<?php if ($success !== ''): ?>
+    <div class="flash-message flash-success"><?= e($success) ?></div>
 <?php endif; ?>
-
 
 <?php if ($error !== ''): ?>
-
-    <div class="flash-message flash-error">
-
-        <?php if ($error === 'missing'): ?>
-
-            Please complete all required delivery fields.
-
-        <?php elseif ($error === 'order'): ?>
-
-            The selected market order could not be found.
-
-        <?php elseif ($error === 'orderstatus'): ?>
-
-            This market order cannot be assigned to a delivery.
-
-        <?php elseif ($error === 'date'): ?>
-
-            Delivery date cannot be earlier than the order date.
-
-        <?php elseif ($error === 'duplicate'): ?>
-
-            A delivery already exists for this market order.
-
-        <?php elseif ($error === 'vehicle'): ?>
-
-            The selected vehicle could not be found.
-
-        <?php elseif ($error === 'vehiclebusy'): ?>
-
-            The selected vehicle is currently unavailable.
-
-        <?php elseif ($error === 'capacity'): ?>
-
-            The selected vehicle does not have enough capacity for this order.
-
-        <?php elseif ($error === 'database'): ?>
-
-            Unable to create the delivery. Please try again.
-
-        <?php else: ?>
-
-            Unable to process the delivery request.
-
-        <?php endif; ?>
-
-    </div>
-
+    <div class="flash-message flash-error"><?= e($error) ?></div>
 <?php endif; ?>
 
-
 <div class="page-toolbar">
-
     <div class="table-search">
-
-        <span>⌕</span>
-
-        <input
-            type="text"
-            id="deliverySearch"
-            placeholder="Search delivery, order, buyer or driver"
-        >
-
+        <span><?= icon('search', 16) ?></span>
+        <input type="text" id="deliverySearch" placeholder="Search delivery, buyer or vehicle">
     </div>
-
-
-    <button
-        type="button"
-        class="btn btn-primary"
-        data-modal-open="deliveryModal"
-    >
-        + Create Delivery
-    </button>
-
+    <div class="toolbar-right">
+        <?php if ($orderFilter !== ''): ?>
+            <a class="btn btn-light" href="deliveries.php">Clear filter</a>
+        <?php endif; ?>
+        <button type="button" class="btn btn-primary" data-modal-open="deliveryModal">+ New Delivery</button>
+    </div>
 </div>
 
-
-<div class="app-card">
-
-    <div class="table-responsive">
-
-        <table
-            class="app-table"
-            id="deliveryTable"
-        >
-
-            <thead>
-
+<div class="table-responsive">
+    <table id="deliveryTable">
+        <thead>
             <tr>
                 <th>Delivery ID</th>
                 <th>Order</th>
-                <th>Destination / Buyer</th>
+                <th>Buyer</th>
                 <th>Driver</th>
                 <th>Vehicle</th>
-                <th>Delivery Date</th>
+                <th>Delivery date</th>
                 <th>Status</th>
                 <th>Actions</th>
             </tr>
+        </thead>
+        <tbody>
+        <?php if (empty($deliveries)): ?>
+            <tr><td colspan="8" class="empty-state">No deliveries yet.</td></tr>
+        <?php endif; ?>
 
-            </thead>
-
-
-            <tbody>
-
-            <?php foreach ($deliveries as $delivery): ?>
-
-                <tr>
-
-                    <td>
-                        <strong>
-                            <?= htmlspecialchars($delivery['id']) ?>
-                        </strong>
-                    </td>
-
-                    <td>
-
-                        <a
-                            href="market_order_details.php?id=<?= urlencode($delivery['order_id']) ?>"
-                            class="table-id-link"
-                        >
-                            <?= htmlspecialchars($delivery['order_id']) ?>
-                        </a>
-
-                    </td>
-
-                    <td>
-                        <?= htmlspecialchars($delivery['buyer']) ?>
-                    </td>
-
-                    <td>
-                        <?= htmlspecialchars($delivery['driver']) ?>
-                    </td>
-
-                    <td>
-                        <?= htmlspecialchars($delivery['vehicle']) ?>
-                    </td>
-
-                    <td>
-                        <?= htmlspecialchars($delivery['delivery_date']) ?>
-                    </td>
-
-                    <td>
-
-                        <?php
-
-                        $statusClass = 'status-warning';
-
-                        if ($delivery['status'] === 'Delivered') {
-
-                            $statusClass = 'status-success';
-
-                        } elseif ($delivery['status'] === 'In Transit') {
-
-                            $statusClass = 'status-info';
-
-                        } elseif ($delivery['status'] === 'Cancelled') {
-
-                            $statusClass = 'status-danger';
-                        }
-
-                        ?>
-
-                        <span class="status-badge <?= $statusClass ?>">
-                            <?= htmlspecialchars($delivery['status']) ?>
-                        </span>
-
-                    </td>
-
-                    <td>
-
-                        <div class="action-buttons">
-
-                            <a
-                                href="delivery_details.php?id=<?= urlencode($delivery['id']) ?>"
-                                class="action-link view"
-                            >
-                                View
-                            </a>
-
-                            <?php if (
-                                !in_array(
-                                    $delivery['status'],
-                                    ['Delivered', 'Cancelled'],
-                                    true
-                                )
-                            ): ?>
-
-                                <a
-                                    href="delivery_update.php?id=<?= urlencode($delivery['id']) ?>"
-                                    class="action-link edit"
-                                >
-                                    Update
-                                </a>
-
-                            <?php endif; ?>
-
-                            <a
-                                href="vehicles.php?id=<?= urlencode($delivery['vehicle_id']) ?>"
-                                class="action-link vehicle"
-                            >
-                                Vehicle
-                            </a>
-
-                            <a
-                                href="iot_telematics.php?vehicle=<?= urlencode($delivery['vehicle_id']) ?>"
-                                class="action-link iot"
-                            >
-                                IoT
-                            </a>
-
-                        </div>
-
-                    </td>
-
-                </tr>
-
-            <?php endforeach; ?>
-
-            </tbody>
-
-        </table>
-
-    </div>
-
+        <?php foreach ($deliveries as $d): ?>
+            <tr>
+                <td><strong><?= e($d['id']) ?></strong></td>
+                <td><a href="market_order_details.php?id=<?= urlencode($d['order_id']) ?>"><?= e($d['order_id']) ?></a></td>
+                <td><?= e($d['buyer']) ?></td>
+                <td><?= e($d['driver']) ?></td>
+                <td><a href="vehicle_details.php?id=<?= urlencode($d['vehicle_id']) ?>"><?= e($d['vehicle']) ?></a></td>
+                <td><?= e($d['delivery_date']) ?></td>
+                <td><span class="status-badge <?= deliveryStatusClass($d['status']) ?>"><?= e($d['status']) ?></span></td>
+                <td>
+                    <div class="action-buttons">
+                        <a class="action-link view" href="delivery_details.php?id=<?= urlencode($d['id']) ?>">View</a>
+                        <?php if ($d['status'] !== 'Delivered'): ?>
+                            <a class="action-link edit" href="delivery_update.php?id=<?= urlencode($d['id']) ?>">Update</a>
+                        <?php endif; ?>
+                        <a class="action-link" href="iot_telematics.php?vehicle=<?= urlencode($d['vehicle_id']) ?>">IoT</a>
+                    </div>
+                </td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
 </div>
 
-
-<!-- CREATE DELIVERY MODAL -->
-
-<div
-    class="modal-overlay"
-    id="deliveryModal"
->
-
+<!-- New delivery modal -->
+<div class="modal-overlay" id="deliveryModal">
     <div class="app-modal">
-
         <div class="modal-header">
-
             <div>
-                <h2>Create Delivery</h2>
-                <p>Assign a driver and vehicle to a market order.</p>
+                <h2>New Delivery</h2>
+                <p class="muted-text">Send an open order on a vehicle.</p>
             </div>
-
-            <button
-                type="button"
-                class="modal-close"
-                data-modal-close
-            >
-                ×
-            </button>
-
+            <button type="button" class="modal-close" data-modal-close>×</button>
         </div>
 
-
-        <form
-            action="delivery_add.php"
-            method="POST"
-            class="modal-body"
-        >
-
-            <div class="app-form-group">
-
-                <label>Market Order</label>
-
-                <select
-                    name="order_id"
-                    class="app-select"
-                    required
-                >
-
-                    <option value="">
-                        Select order
-                    </option>
-
-                    <?php foreach ($orders as $order): ?>
-
-                        <?php
-
-                        if (
-                            in_array(
-                                $order['status'],
-                                ['Delivered', 'Cancelled'],
-                                true
-                            )
-                        ) {
-                            continue;
-                        }
-
-                        if (findDeliveryByOrder($order['id'])) {
-                            continue;
-                        }
-
-                        ?>
-
-                        <option
-                            value="<?= htmlspecialchars($order['id']) ?>"
-                            <?= $selectedOrder === $order['id']
-                                ? 'selected'
-                                : '' ?>
-                        >
-                            <?= htmlspecialchars($order['id']) ?>
-                            —
-                            <?= htmlspecialchars($order['buyer']) ?>
-                            —
-                            <?= htmlspecialchars($order['crop']) ?>
-                        </option>
-
-                    <?php endforeach; ?>
-
-                </select>
-
-            </div>
-
-
-            <div class="form-grid-2">
-
-                <div class="app-form-group">
-
-                    <label>Driver</label>
-
-                    <input
-                        type="text"
-                        name="driver"
-                        class="app-input"
-                        placeholder="Driver name"
-                        required
-                    >
-
-                </div>
-
-
-                <div class="app-form-group">
-
-                    <label>Vehicle</label>
-
-                    <select
-                        name="vehicle_id"
-                        class="app-select"
-                        required
-                    >
-
-                        <option value="">
-                            Select vehicle
-                        </option>
-
-                        <?php foreach ($vehicles as $vehicle): ?>
-
-                            <?php
-
-                            if (
-                                in_array(
-                                    $vehicle['status'],
-                                    ['In Transit', 'Maintenance'],
-                                    true
-                                )
-                            ) {
-                                continue;
-                            }
-
-                            ?>
-
-                            <option
-                                value="<?= htmlspecialchars($vehicle['id']) ?>"
-                            >
-                                <?= htmlspecialchars($vehicle['id']) ?>
-                                —
-                                <?= htmlspecialchars($vehicle['registration']) ?>
-                                —
-                                <?= htmlspecialchars($vehicle['capacity']) ?>
+        <form method="POST" action="delivery_add.php">
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>Order</label>
+                    <select name="order_id" required>
+                        <option value="">Select order</option>
+                        <?php foreach ($openOrders as $order): ?>
+                            <option value="<?= e($order['id']) ?>" <?= $orderFilter === $order['id'] ? 'selected' : '' ?>>
+                                <?= e($order['id']) ?> — <?= e($order['buyer']) ?> — <?= e(number_format((float) $order['quantity'], 2)) ?> ton
                             </option>
-
                         <?php endforeach; ?>
-
                     </select>
-
                 </div>
 
+                <div class="form-group">
+                    <label>Vehicle</label>
+                    <select name="vehicle_id" required>
+                        <option value="">Select vehicle</option>
+                        <?php foreach ($vehicles as $vehicle): ?>
+                            <option value="<?= e($vehicle['id']) ?>" <?= $vehicle['status'] === 'In Transit' || $vehicle['status'] === 'Maintenance' ? 'disabled' : '' ?>>
+                                <?= e($vehicle['registration']) ?> — <?= e($vehicle['type']) ?> —
+                                <?= e($vehicle['capacity']) ?> ton — <?= e($vehicle['status']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+
+                <div class="form-grid-2">
+                    <div class="form-group">
+                        <label>Driver name</label>
+                        <input type="text" name="driver" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Delivery date</label>
+                        <input type="date" name="delivery_date" required>
+                    </div>
+                </div>
             </div>
-
-
-            <div class="app-form-group">
-
-                <label>Delivery Date</label>
-
-                <input
-                    type="date"
-                    name="delivery_date"
-                    class="app-input"
-                    required
-                >
-
-            </div>
-
 
             <div class="modal-footer">
-
-                <button
-                    type="button"
-                    class="btn btn-light"
-                    data-modal-close
-                >
-                    Cancel
-                </button>
-
-                <button
-                    type="submit"
-                    class="btn btn-primary"
-                >
-                    Create Delivery
-                </button>
-
+                <button type="button" class="btn btn-light" data-modal-close>Cancel</button>
+                <button type="submit" class="btn btn-primary">Create Delivery</button>
             </div>
-
         </form>
-
     </div>
-
 </div>
-
 
 <script>
 document.addEventListener("DOMContentLoaded", function () {
-
-    const input =
-        document.getElementById("deliverySearch");
-
-    const rows =
-        document.querySelectorAll(
-            "#deliveryTable tbody tr"
-        );
-
-    if (!input) {
-        return;
-    }
-
+    const input = document.getElementById("deliverySearch");
+    const rows = document.querySelectorAll("#deliveryTable tbody tr");
     input.addEventListener("input", function () {
-
-        const search =
-            input.value.toLowerCase().trim();
-
+        const search = input.value.toLowerCase().trim();
         rows.forEach(function (row) {
-
-            const text =
-                row.innerText.toLowerCase();
-
-            row.style.display =
-                text.includes(search)
-                    ? ""
-                    : "none";
-
+            row.style.display = row.innerText.toLowerCase().includes(search) ? "" : "none";
         });
-
     });
-
 });
 </script>
 
-
-<?php
-require_once __DIR__ . '/includes/footer.php';
-?>
+<?php require_once __DIR__ . '/includes/footer.php'; ?>
