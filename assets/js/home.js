@@ -57,6 +57,9 @@
         "Assign a vehicle and driver to each order": "প্রতিটি অর্ডারে গাড়ি ও চালক ঠিক করুন",
         "See vehicles and open orders on the 3D map": "থ্রিডি মানচিত্রে গাড়ি ও চলমান অর্ডার দেখুন",
         "Watch speed and cargo temperature": "গতি ও পণ্যের তাপমাত্রা দেখুন",
+        "Potato, Bogura": "আলু, বগুড়া", "Planting": "রোপণ", "Growing": "বৃদ্ধি", "Harvest": "ফসল তোলা",
+        "Cold store, Munshiganj": "হিমাগার, মুন্সিগঞ্জ", "Too warm. Alert sent.": "তাপমাত্রা বেশি। সতর্কতা পাঠানো হয়েছে।",
+        "Bogura": "বগুড়া", "Dhaka": "ঢাকা", "On the way": "পথে আছে",
         "Talk to us": "আমাদের সঙ্গে কথা বলুন",
         "Ask a question, or tell us what your farm, store or shop needs.": "প্রশ্ন করুন, অথবা আপনার খামার, গুদাম বা দোকানের কী দরকার তা জানান।",
         "United City, Badda, Dhaka": "ইউনাইটেড সিটি, বাড্ডা, ঢাকা",
@@ -98,6 +101,81 @@
         var dark = document.body.classList.toggle("theme-dark");
         localStorage.setItem("agrihub_theme", dark ? "dark" : "light");
     });
+
+    /* ---------- From field to shop: the truck drives when you scroll here ---------- */
+
+    var route = document.getElementById("route");
+    if (route) {
+        var lastStop = route.querySelector("li:nth-child(4)");
+        var setEnd = function () { route.style.setProperty("--end", lastStop.offsetTop + "px"); };
+        setEnd();
+        addEventListener("resize", setEnd);
+        if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            route.classList.add("is-ready");
+            new IntersectionObserver(function (entries) {
+                var now = entries[entries.length - 1];
+                if (now.intersectionRatio >= 0.45) { setEnd(); route.classList.add("is-go"); }
+                else if (!now.isIntersecting) route.classList.remove("is-go");
+            }, { threshold: [0, 0.45] }).observe(route);
+        }
+    }
+
+    /* ---------- Features: one picture at a time ---------- */
+
+    var stage = document.getElementById("featureStage");
+    if (stage) {
+        var scenes = Array.from(stage.querySelectorAll(".feature"));
+        var pause = document.getElementById("featurePause");
+        var still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        var PAUSE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>';
+        var PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg>';
+
+        var show = function (scene) {
+            scenes.forEach(function (s) {
+                s.classList.toggle("is-on", s === scene);
+                s.querySelector("h3 button").setAttribute("aria-expanded", String(s === scene));
+            });
+        };
+        var play = function (on) {
+            stage.classList.toggle("is-playing", on);
+            pause.innerHTML = on ? PAUSE : PLAY;
+            pause.setAttribute("aria-label", on ? "Pause the pictures" : "Play the pictures");
+        };
+
+        scenes.forEach(function (scene, i) {
+            var title = scene.querySelector("h3"), list = scene.querySelector("ul");
+            var button = document.createElement("button");
+            button.type = "button";
+            button.append.apply(button, title.childNodes);
+            title.append(button);
+            var body = document.createElement("div");
+            body.className = "feature-body";
+            list.before(body);
+            body.append(list);
+            var time = document.createElement("span");
+            time.className = "feature-time";
+            title.after(time);
+            time.addEventListener("animationend", function () { if (!still) show(scenes[(i + 1) % scenes.length]); });
+            button.addEventListener("click", function () { play(false); show(scene); });
+            // Wait while someone is reading the list.
+            scene.addEventListener("mouseenter", function () { stage.classList.add("is-waiting"); });
+            scene.addEventListener("mouseleave", function () { stage.classList.remove("is-waiting"); });
+        });
+        pause.addEventListener("click", function () { play(!stage.classList.contains("is-playing")); });
+        stage.classList.add("is-live");
+        play(false);
+        // The first picture starts when the section comes into view, and stops when it leaves.
+        var wanted = !still;
+        pause.hidden = still;
+        pause.addEventListener("click", function () { wanted = stage.classList.contains("is-playing"); });
+        stage.addEventListener("click", function (event) { if (event.target.closest("h3 button")) wanted = false; });
+        show(still ? scenes[0] : null);
+        new IntersectionObserver(function (entries) {
+            var seen = entries[entries.length - 1].isIntersecting;
+            if (seen && !stage.querySelector(".is-on")) show(scenes[0]);
+            if (wanted) play(seen);
+        }, { threshold: 0.3 }).observe(stage);
+    }
 
     /* ---------- Login popup ---------- */
 

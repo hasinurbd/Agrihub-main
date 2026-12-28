@@ -97,44 +97,74 @@ $districtCount = count(array_unique(array_filter(array_column($products, 'distri
         <div class="section-head">
             <h2><?= t('From a field in Bogura to a shop in Dhaka') ?></h2>
         </div>
-        <ol class="route">
+        <ol class="route" id="route">
             <li><h3><?= t('Register the farm') ?></h3><p><?= t('Add the farmer, their land and their crops. Each record gets its own ID.') ?></p></li>
             <li><h3><?= t('Check the harvest') ?></h3><p><?= t('Log each batch, then grade it. Only approved batches can be sold.') ?></p></li>
             <li><h3><?= t('Store and sell') ?></h3><p><?= t('Approved stock goes to a warehouse or cold store. An order reserves what it needs.') ?></p></li>
             <li><h3><?= t('Deliver and invoice') ?></h3><p><?= t('Put the order on a vehicle, mark it delivered and send the buyer a PDF invoice.') ?></p></li>
+            <li class="route-truck" aria-hidden="true"><?= icon('truck', 24) ?></li>
         </ol>
     </div>
 </section>
 
 <section class="section" id="features">
-    <div class="wrap features">
+    <div class="wrap">
         <h2><?= t('What your team can do') ?></h2>
-        <div class="feature">
-            <img src="assets/photos/join-farmer-640.webp" alt="" width="640" height="420">
-            <h3><?= t('At the farm') ?></h3>
-            <ul>
-                <li><?= t('Keep farmer profiles, land and crop calendars') ?></li>
-                <li><?= t('Book tractors, harvesters and irrigation sets') ?></li>
-                <li><?= t('Schedule visits with crop experts') ?></li>
-            </ul>
-        </div>
-        <div class="feature">
-            <img src="assets/photos/start-drive-640.webp" alt="" width="640" height="420">
-            <h3><?= t('In the store') ?></h3>
-            <ul>
-                <li><?= t('See available and reserved stock at a glance') ?></li>
-                <li><?= t('Get an alert when a cold store leaves its safe range') ?></li>
-                <li><?= t('Compare crop prices and expected demand') ?></li>
-            </ul>
-        </div>
-        <div class="feature">
-            <img src="assets/photos/join-supplier-640.webp" alt="" width="640" height="420">
-            <h3><?= t('On the road') ?></h3>
-            <ul>
-                <li><?= t('Assign a vehicle and driver to each order') ?></li>
-                <li><?= t('See vehicles and open orders on the 3D map') ?></li>
-                <li><?= t('Watch speed and cargo temperature') ?></li>
-            </ul>
+        <!-- Three photos side by side. home.js turns them into one moving picture with a small demo on it. -->
+        <div class="features" id="featureStage">
+            <div class="feature">
+                <figure>
+                    <img src="assets/photos/farm.webp" alt="" width="1200" height="800">
+                    <div class="demo demo-farm" aria-hidden="true">
+                        <b><?= t('Potato, Bogura') ?></b>
+                        <ol>
+                            <li><?= t('Planting') ?></li>
+                            <li><?= t('Growing') ?></li>
+                            <li><?= t('Harvest') ?></li>
+                        </ol>
+                    </div>
+                </figure>
+                <h3><?= t('At the farm') ?></h3>
+                <ul>
+                    <li><?= t('Keep farmer profiles, land and crop calendars') ?></li>
+                    <li><?= t('Book tractors, harvesters and irrigation sets') ?></li>
+                    <li><?= t('Schedule visits with crop experts') ?></li>
+                </ul>
+            </div>
+            <div class="feature">
+                <figure>
+                    <img src="assets/photos/store.webp" alt="" width="1200" height="800">
+                    <div class="demo demo-store" aria-hidden="true">
+                        <b><?= t('Cold store, Munshiganj') ?></b>
+                        <span class="demo-temp"><i><?= tr('4 °C', '৪ °সে') ?></i><i><?= tr('9 °C', '৯ °সে') ?></i></span>
+                        <span class="demo-gauge"></span>
+                        <span class="demo-alert"><?= t('Too warm. Alert sent.') ?></span>
+                    </div>
+                </figure>
+                <h3><?= t('In the store') ?></h3>
+                <ul>
+                    <li><?= t('See available and reserved stock at a glance') ?></li>
+                    <li><?= t('Get an alert when a cold store leaves its safe range') ?></li>
+                    <li><?= t('Compare crop prices and expected demand') ?></li>
+                </ul>
+            </div>
+            <div class="feature">
+                <figure>
+                    <img src="assets/photos/road.webp" alt="" width="1200" height="800">
+                    <div class="demo demo-road" aria-hidden="true">
+                        <span class="demo-ends"><b><?= t('Bogura') ?></b><b><?= t('Dhaka') ?></b></span>
+                        <span class="demo-lane"><span><?= icon('truck', 26) ?></span></span>
+                        <span class="demo-state"><i><?= t('On the way') ?></i><i><?= t('Delivered') ?></i></span>
+                    </div>
+                </figure>
+                <h3><?= t('On the road') ?></h3>
+                <ul>
+                    <li><?= t('Assign a vehicle and driver to each order') ?></li>
+                    <li><?= t('See vehicles and open orders on the 3D map') ?></li>
+                    <li><?= t('Watch speed and cargo temperature') ?></li>
+                </ul>
+            </div>
+            <button type="button" class="feature-pause" id="featurePause" hidden></button>
         </div>
     </div>
 </section>
@@ -146,9 +176,9 @@ $districtCount = count(array_unique(array_filter(array_column($products, 'distri
             <p><?= t('Ask a question, or tell us what your farm, store or shop needs.') ?></p>
         </div>
         <address>
-            <a href="mailto:group4dbms@gmail.com">group4dbms@gmail.com</a>
-            <a href="tel:+8801647706099">+880 1647-706099</a>
-            <span><?= t('United City, Badda, Dhaka') ?></span>
+            <a href="mailto:group4dbms@gmail.com"><?= icon('mail', 22) ?><span>group4dbms@gmail.com</span></a>
+            <a href="tel:+8801647706099"><?= icon('phone', 22) ?><span>+880 1647-706099</span></a>
+            <div><?= icon('pin', 22) ?><?= t('United City, Badda, Dhaka') ?></div>
         </address>
     </div>
     <div class="wrap foot">

@@ -53,15 +53,15 @@ function money($amount)
     <link rel="icon" type="image/png" href="assets/images/agrihub-logo.png">
     <link rel="stylesheet" href="assets/css/fonts.css?v=1">
     <link rel="stylesheet" href="assets/map/agri-map.css?v=4">
-    <link rel="stylesheet" href="assets/css/home.css?v=6">
-    <script src="assets/js/home.js?v=4" defer></script>
+    <link rel="stylesheet" href="assets/css/home.css?v=7">
+    <script src="assets/js/home.js?v=5" defer></script>
 </head>
 <body>
 <script>if (localStorage.getItem("agrihub_theme") === "dark") document.body.classList.add("theme-dark");</script>
 
 <a class="skip-link" href="#content"><?= t('Skip to content') ?></a>
 
-<header class="nav" id="top">
+<header class="nav">
     <div class="wrap nav-row">
         <a href="index.php" class="nav-brand"><img src="assets/images/agrihub-logo.png" alt="AgriHub"></a>
         <nav class="nav-links" aria-label="Main">
