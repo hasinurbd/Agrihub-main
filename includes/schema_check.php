@@ -30,7 +30,8 @@ function databaseNeedsUpgrade()
     global $pdo;
 
     $tables = ['attachments', 'cold_stores', 'cold_readings', 'products', 'districts', 'district_supply',
-        'product_orders', 'product_order_items'];
+        'product_orders', 'product_order_items',
+        'retail_products', 'market_order_log', 'farmer_directory', 'order_overview'];
     $in = "'" . implode("','", $tables) . "'";
 
     $found = (int) $pdo->query(
@@ -83,6 +84,9 @@ function setUpDatabase()
     $sql = file_get_contents(__DIR__ . '/../database/database.sql');
     // Stay in the database config/db.php chose, whatever its name is.
     $sql = preg_replace('/^(CREATE DATABASE\b[^;]*|USE agrihub);/mi', '', $sql);
+
+    // DELIMITER is a command of phpMyAdmin and the mysql program, not of the server.
+    $sql = str_replace('$$', ';', preg_replace('/^DELIMITER .*$/m', '', $sql));
 
     try {
         $result = $pdo->query($sql);

@@ -13,7 +13,8 @@ AGRIHUB UPDATE - HOW TO UPDATE AN EXISTING INSTALLATION
    d. Click the "Import" tab.
    e. Choose the file  database\database.sql  from this folder, then click "Go".
    f. You should see: the import finished with no errors.
-   This step is needed: it adds the cart orders and the map districts.
+   This step is needed: it adds new tables, sample data, views and triggers.
+   To show the project queries, import  database\project_queries.sql  after it.
 
 3. Open http://localhost/Agrihub/ and press Ctrl+F5 to reload.
 

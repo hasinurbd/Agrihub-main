@@ -506,6 +506,7 @@ CREATE TABLE IF NOT EXISTS market_orders (
 
     PRIMARY KEY (id),
     KEY idx_market_orders_district (district_id),
+    KEY idx_market_orders_status_date (status, order_date),
     CONSTRAINT fk_order_district FOREIGN KEY (district_id)
         REFERENCES districts (id) ON UPDATE CASCADE ON DELETE SET NULL,
 
@@ -530,6 +531,23 @@ CREATE TABLE IF NOT EXISTS market_orders (
         )
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+
+/* ---------------------------------------------------------
+   MARKET ORDER LOG: every status change of a market order.
+   Filled only by the trigger trg_market_order_after_update.
+--------------------------------------------------------- */
+CREATE TABLE IF NOT EXISTS market_order_log (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    order_id VARCHAR(10) NOT NULL,
+    old_status VARCHAR(20) NOT NULL,
+    new_status VARCHAR(20) NOT NULL,
+    changed_by VARCHAR(100) NOT NULL,
+    changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    KEY idx_order_log (order_id, changed_at),
+    CONSTRAINT fk_order_log_order FOREIGN KEY (order_id) REFERENCES market_orders (id)
+        ON UPDATE CASCADE ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 /* =========================================================
    9. VEHICLES
@@ -612,11 +630,25 @@ CREATE TABLE IF NOT EXISTS deliveries (
    11. SUPER SHOP ORDERS
 ========================================================= */
 
+/* ---------------------------------------------------------
+   RETAIL PRODUCTS: packs sold to super shops. The crop depends on
+   the pack, not on the order, so it is stored here once (3NF).
+--------------------------------------------------------- */
+CREATE TABLE IF NOT EXISTS retail_products (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    name VARCHAR(150) NOT NULL,
+    crop_id VARCHAR(10) NOT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY unique_retail_product (name, crop_id),
+    KEY idx_retail_crop (crop_id),
+    CONSTRAINT fk_retail_crop FOREIGN KEY (crop_id) REFERENCES crops (id)
+        ON UPDATE CASCADE ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS super_shop_orders (
     id VARCHAR(10) NOT NULL,
     shop VARCHAR(150) NOT NULL,
-    product VARCHAR(150) NOT NULL,
-    crop_id VARCHAR(10) NOT NULL,
+    retail_product_id INT UNSIGNED NOT NULL,
     quantity INT UNSIGNED NOT NULL,
 
     unit VARCHAR(30) NOT NULL DEFAULT 'packs',
@@ -638,11 +670,11 @@ CREATE TABLE IF NOT EXISTS super_shop_orders (
 
     PRIMARY KEY (id),
 
-    KEY idx_super_shop_crop (crop_id),
+    KEY idx_super_shop_product (retail_product_id),
 
-    CONSTRAINT fk_super_shop_crop
-        FOREIGN KEY (crop_id)
-        REFERENCES crops(id)
+    CONSTRAINT fk_super_shop_product
+        FOREIGN KEY (retail_product_id)
+        REFERENCES retail_products(id)
         ON UPDATE CASCADE
         ON DELETE RESTRICT,
 
@@ -944,6 +976,14 @@ CREATE TABLE IF NOT EXISTS price_trends (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 
+/* The triggers are created near the end of this file. They are removed
+   first, so that they do not act on the sample rows on a second import. */
+DROP TRIGGER IF EXISTS trg_market_order_before_insert;
+DROP TRIGGER IF EXISTS trg_quality_check_before_insert;
+DROP TRIGGER IF EXISTS trg_quality_check_after_insert;
+DROP TRIGGER IF EXISTS trg_market_order_after_update;
+DROP TRIGGER IF EXISTS trg_cold_reading_after_insert;
+
 /* =========================================================
    UPGRADE AN OLDER DATABASE
    CREATE TABLE IF NOT EXISTS never changes a table that is
@@ -980,6 +1020,38 @@ SET @ddl = IF((SELECT COUNT(*) FROM information_schema.COLUMNS
     'ALTER TABLE market_orders ADD COLUMN district_id SMALLINT UNSIGNED DEFAULT NULL AFTER buyer, ADD KEY idx_market_orders_district (district_id), ADD CONSTRAINT fk_order_district FOREIGN KEY (district_id) REFERENCES districts (id) ON UPDATE CASCADE ON DELETE SET NULL',
     'DO 0');
 PREPARE upgrade_step FROM @ddl; EXECUTE upgrade_step; DEALLOCATE PREPARE upgrade_step;
+
+-- Super shop orders: move the product name and crop into retail_products (3NF).
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'super_shop_orders' AND COLUMN_NAME = 'product') = 1,
+    'INSERT IGNORE INTO retail_products (name, crop_id) SELECT DISTINCT product, crop_id FROM super_shop_orders',
+    'DO 0');
+PREPARE upgrade_step FROM @ddl; EXECUTE upgrade_step; DEALLOCATE PREPARE upgrade_step;
+
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'super_shop_orders' AND COLUMN_NAME = 'retail_product_id') = 0,
+    'ALTER TABLE super_shop_orders ADD COLUMN retail_product_id INT UNSIGNED NULL AFTER shop',
+    'DO 0');
+PREPARE upgrade_step FROM @ddl; EXECUTE upgrade_step; DEALLOCATE PREPARE upgrade_step;
+
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'super_shop_orders' AND COLUMN_NAME = 'product') = 1,
+    'UPDATE super_shop_orders o INNER JOIN retail_products r ON r.name = o.product COLLATE utf8mb4_unicode_ci AND r.crop_id = o.crop_id SET o.retail_product_id = r.id',
+    'DO 0');
+PREPARE upgrade_step FROM @ddl; EXECUTE upgrade_step; DEALLOCATE PREPARE upgrade_step;
+
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'super_shop_orders' AND COLUMN_NAME = 'product') = 1,
+    'ALTER TABLE super_shop_orders DROP FOREIGN KEY fk_super_shop_crop, DROP KEY idx_super_shop_crop, MODIFY retail_product_id INT UNSIGNED NOT NULL, ADD KEY idx_super_shop_product (retail_product_id), ADD CONSTRAINT fk_super_shop_product FOREIGN KEY (retail_product_id) REFERENCES retail_products (id) ON UPDATE CASCADE ON DELETE RESTRICT, DROP COLUMN crop_id, DROP COLUMN product',
+    'DO 0');
+PREPARE upgrade_step FROM @ddl; EXECUTE upgrade_step; DEALLOCATE PREPARE upgrade_step;
+
+SET @ddl = IF((SELECT COUNT(*) FROM information_schema.STATISTICS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'market_orders' AND INDEX_NAME = 'idx_market_orders_status_date') = 0,
+    'ALTER TABLE market_orders ADD KEY idx_market_orders_status_date (status, order_date)',
+    'DO 0');
+PREPARE upgrade_step FROM @ddl; EXECUTE upgrade_step; DEALLOCATE PREPARE upgrade_step;
+
 
 
 /* =========================================================
@@ -1713,67 +1785,17 @@ VALUES
    SUPER SHOP ORDERS
 ========================================================= */
 
-INSERT IGNORE INTO super_shop_orders
-(
-    id,
-    shop,
-    product,
-    crop_id,
-    quantity,
-    unit,
-    order_date,
-    delivery_date,
-    status
-)
-VALUES
+INSERT IGNORE INTO retail_products (name, crop_id) VALUES
+('Aman Rice (5kg pack)', 'C001'),
+('Lentil (2kg pack)', 'C008'),
+('Brinjal (1kg pack)', 'C009'),
+('Wheat Flour (2kg)', 'C003');
 
-(
-    'SS001',
-    'Shwapno Superstore',
-    'Aman Rice (5kg pack)',
-    'C001',
-    500,
-    'packs',
-    '2024-12-05',
-    '2024-12-12',
-    'Delivered'
-),
-
-(
-    'SS002',
-    'Agora Retail',
-    'Lentil (2kg pack)',
-    'C008',
-    300,
-    'packs',
-    '2025-03-06',
-    '2025-03-16',
-    'Processing'
-),
-
-(
-    'SS003',
-    'Meena Bazar',
-    'Brinjal (1kg pack)',
-    'C009',
-    800,
-    'packs',
-    '2024-11-18',
-    '2024-11-23',
-    'Delivered'
-),
-
-(
-    'SS004',
-    'Unimart',
-    'Wheat Flour (2kg)',
-    'C003',
-    200,
-    'packs',
-    '2025-03-14',
-    '2025-03-22',
-    'Pending'
-);
+INSERT IGNORE INTO super_shop_orders (id, shop, retail_product_id, quantity, unit, order_date, delivery_date, status) VALUES
+('SS001', 'Shwapno Superstore', (SELECT id FROM retail_products WHERE name = 'Aman Rice (5kg pack)' AND crop_id = 'C001'), 500, 'packs', '2024-12-05', '2024-12-12', 'Delivered'),
+('SS002', 'Agora Retail', (SELECT id FROM retail_products WHERE name = 'Lentil (2kg pack)' AND crop_id = 'C008'), 300, 'packs', '2025-03-06', '2025-03-16', 'Processing'),
+('SS003', 'Meena Bazar', (SELECT id FROM retail_products WHERE name = 'Brinjal (1kg pack)' AND crop_id = 'C009'), 800, 'packs', '2024-11-18', '2024-11-23', 'Delivered'),
+('SS004', 'Unimart', (SELECT id FROM retail_products WHERE name = 'Wheat Flour (2kg)' AND crop_id = 'C003'), 200, 'packs', '2025-03-14', '2025-03-22', 'Pending');
 
 
 /* =========================================================
@@ -2345,6 +2367,523 @@ VALUES
 
 
 /* =========================================================
+   MORE SAMPLE DATA
+   At least 15 rows in every main table and 158 cold store readings.
+   These rows use numbers from 101 up, so they never mix with records
+   that were added in the app before.
+========================================================= */
+
+INSERT IGNORE INTO farmers (id, name, phone, location, land, status, email, nid, joined) VALUES
+('F101', 'Abdul Mannan', '01721-450101', 'Kahaloo, Bogura', 9.5, 'active', 'mannan@agri.bd', 'NID7100000101', '2023-11-05'),
+('F102', 'Rokeya Khatun', '01822-450102', 'Santhia, Pabna', 6.25, 'active', 'rokeya@agri.bd', 'NID7100000102', '2023-12-18'),
+('F103', 'Shafiqul Islam', '01923-450103', 'Birganj, Dinajpur', 18.0, 'active', 'shafiqul@agri.bd', 'NID7100000103', '2024-01-22'),
+('F104', 'Monowara Begum', '01624-450104', 'Shibganj, Chapainawabganj', 4.75, 'active', 'monowara@agri.bd', 'NID7100000104', '2024-02-14'),
+('F105', 'Habibur Rahman', '01525-450105', 'Jhikargacha, Jashore', 11.3, 'active', 'habibur@agri.bd', 'NID7100000105', '2024-04-09'),
+('F106', 'Salma Akter', '01726-450106', 'Babuganj, Barishal', 5.4, 'active', 'salma@agri.bd', 'NID7100000106', '2024-06-27'),
+('F107', 'Nurul Amin', '01827-450107', 'Chandina, Cumilla', 7.8, 'active', 'nurul@agri.bd', 'NID7100000107', '2024-08-03'),
+('F108', 'Delwar Hossain', '01928-450108', 'Subarnachar, Noakhali', 14.6, 'active', 'delwar@agri.bd', 'NID7100000108', '2024-10-11'),
+('F109', 'Parvin Sultana', '01629-450109', 'Pirganj, Rangpur', 3.9, 'inactive', 'parvin@agri.bd', 'NID7100000109', '2025-01-16'),
+('F110', 'Aminul Haque', '01530-450110', 'Kumarkhali, Kushtia', 10.2, 'active', 'aminul@agri.bd', 'NID7100000110', '2025-03-02');
+
+INSERT IGNORE INTO crops (id, name, category, farmer_id, land, planting_date, harvest_date, status) VALUES
+('C101', 'Aus Rice', 'Grain', 'F101', 6.0, '2026-04-10', '2026-08-05', 'Harvested'),
+('C102', 'Onion', 'Vegetable', 'F102', 4.0, '2025-11-20', '2026-03-18', 'Harvested'),
+('C103', 'Hybrid Maize', 'Grain', 'F103', 12.0, '2026-03-05', '2026-07-12', 'Harvested'),
+('C104', 'Green Chilli', 'Vegetable', 'F104', 2.5, '2026-06-15', '2026-10-08', 'Harvested'),
+('C105', 'Sesame', 'Oilseed', 'F105', 5.0, '2026-03-01', '2026-06-10', 'Harvested'),
+('C106', 'Mung Bean', 'Legume', 'F106', 3.2, '2026-01-25', '2026-04-20', 'Harvested'),
+('C107', 'Cauliflower', 'Vegetable', 'F107', 2.8, '2026-09-05', '2026-11-25', 'Harvested'),
+('C108', 'Soybean', 'Oilseed', 'F108', 8.5, '2026-01-10', '2026-05-02', 'Harvested'),
+('C109', 'Sweet Potato', 'Vegetable', 'F109', 2.2, '2025-10-28', '2026-03-06', 'Harvested'),
+('C110', 'Black Gram', 'Legume', 'F110', 4.6, '2026-08-28', '2026-11-20', 'Harvested');
+
+INSERT IGNORE INTO harvest_batches (id, crop_id, harvest_date, quantity, location, qc_status, inventory_status) VALUES
+('HB101', 'C101', '2026-08-05', 15.0, 'Bogura Warehouse', 'Approved', 'In Inventory'),
+('HB102', 'C102', '2026-03-18', 18.0, 'Pabna Warehouse', 'Approved', 'In Inventory'),
+('HB103', 'C103', '2026-07-12', 30.0, 'Dinajpur Depot', 'Approved', 'In Inventory'),
+('HB104', 'C104', '2026-10-08', 4.5, 'Chapainawabganj Store', 'Approved', 'In Inventory'),
+('HB105', 'C105', '2026-06-10', 5.5, 'Jashore Warehouse', 'Approved', 'In Inventory'),
+('HB106', 'C106', '2026-04-20', 3.8, 'Barishal Depot', 'Approved', 'In Inventory'),
+('HB107', 'C107', '2026-11-25', 9.0, 'Cumilla Depot', 'Rejected', 'Rejected'),
+('HB108', 'C108', '2026-05-02', 12.5, 'Noakhali Depot', 'Approved', 'In Inventory'),
+('HB109', 'C109', '2026-03-06', 10.0, 'Rangpur Warehouse', 'Approved', 'In Inventory'),
+('HB110', 'C110', '2026-11-20', 5.2, 'Kushtia Warehouse', 'Approved', 'In Inventory'),
+('HB111', 'C107', '2026-12-06', 8.4, 'Cumilla Depot', 'Approved', 'In Inventory'),
+('HB112', 'C104', '2026-12-18', 3.6, 'Chapainawabganj Store', 'Pending', 'Awaiting QC'),
+('HB113', 'C101', '2026-08-12', 9.0, 'Bogura Warehouse', 'Pending', 'Awaiting QC');
+
+INSERT IGNORE INTO quality_checks (id, batch_id, inspector, inspection_date, grade, moisture, result) VALUES
+('QC101', 'HB101', 'Dr. Mizanur Rahman', '2026-08-07', 'A', 12.8, 'Approved'),
+('QC102', 'HB102', 'Eng. Taslima Akter', '2026-03-20', 'A', 11.5, 'Approved'),
+('QC103', 'HB103', 'Dr. Kamal Pasha', '2026-07-14', 'B+', 13.6, 'Approved'),
+('QC104', 'HB104', 'Dr. Mizanur Rahman', '2026-10-09', 'A+', 74.0, 'Approved'),
+('QC105', 'HB105', 'Eng. Taslima Akter', '2026-06-12', 'A', 7.4, 'Approved'),
+('QC106', 'HB106', 'Dr. Kamal Pasha', '2026-04-22', 'B', 12.1, 'Approved'),
+('QC107', 'HB107', 'Dr. Mizanur Rahman', '2026-11-26', 'C', 93.5, 'Rejected'),
+('QC108', 'HB108', 'Eng. Taslima Akter', '2026-05-04', 'A', 11.0, 'Approved'),
+('QC109', 'HB109', 'Dr. Kamal Pasha', '2026-03-08', 'B+', 68.0, 'Approved'),
+('QC110', 'HB110', 'Dr. Mizanur Rahman', '2026-11-22', 'A', 10.9, 'Approved'),
+('QC111', 'HB111', 'Eng. Taslima Akter', '2026-12-07', 'A', 91.0, 'Approved');
+
+INSERT IGNORE INTO cold_stores (id, name, location, capacity_ton, min_temp_c, max_temp_c, manager, status) VALUES
+('CS104', 'Pabna Onion Store', 'Ishwardi, Pabna', 250, 0, 5, 'Rafiqul Bari', 'operational'),
+('CS105', 'Chapainawabganj Mango Cold House', 'Sadar, Chapainawabganj', 180, 7, 13, 'Shamima Nasrin', 'operational'),
+('CS106', 'Rangpur Potato Cold Storage', 'Mahiganj, Rangpur', 800, 2, 5, 'Golam Mostafa', 'operational'),
+('CS107', 'Cumilla Vegetable Cold Store', 'Padua Bazar, Cumilla', 220, 1, 6, 'Tanvir Ahmed', 'operational'),
+('CS108', 'Khulna Fish and Produce Hub', 'Rupsha, Khulna', 350, -2, 4, 'Sabina Yasmin', 'operational'),
+('CS109', 'Sylhet Citrus Cold Room', 'South Surma, Sylhet', 120, 4, 9, 'Imran Chowdhury', 'operational'),
+('CS110', 'Mymensingh Dairy Chill Centre', 'Trishal, Mymensingh', 90, 1, 4, 'Farzana Haque', 'operational'),
+('CS111', 'Munshiganj Potato Himagar', 'Tongibari, Munshiganj', 950, 2, 5, 'Kamrul Islam', 'operational'),
+('CS112', 'Jashore Flower and Veg Store', 'Gadkhali, Jashore', 140, 2, 7, 'Bilkis Ara', 'operational'),
+('CS113', 'Barishal River Cold Store', 'Rupatali, Barishal', 160, 1, 6, 'Mahbub Alam', 'operational'),
+('CS114', 'Dinajpur Litchi Cold House', 'Sadar, Dinajpur', 130, 3, 8, 'Nasir Uddin', 'maintenance'),
+('CS115', 'Tangail Dairy Cold Hub', 'Elenga, Tangail', 110, 1, 5, 'Jesmin Akter', 'operational');
+
+INSERT IGNORE INTO cold_readings (id, cold_store_id, recorded_at, temperature_c) VALUES
+(1001, 'CS001', '2026-12-24 06:00:00', 4.0),
+(1002, 'CS001', '2026-12-24 12:00:00', 3.7),
+(1003, 'CS001', '2026-12-24 18:00:00', 4.4),
+(1004, 'CS001', '2026-12-25 00:00:00', 3.6),
+(1005, 'CS001', '2026-12-25 06:00:00', 4.3),
+(1006, 'CS001', '2026-12-25 12:00:00', 4.0),
+(1007, 'CS001', '2026-12-25 18:00:00', 3.6),
+(1008, 'CS001', '2026-12-26 00:00:00', 4.2),
+(1009, 'CS001', '2026-12-26 06:00:00', 3.6),
+(1010, 'CS001', '2026-12-26 12:00:00', 4.1),
+(1011, 'CS002', '2026-12-24 06:00:00', 5.3),
+(1012, 'CS002', '2026-12-24 12:00:00', 5.3),
+(1013, 'CS002', '2026-12-24 18:00:00', 5.8),
+(1014, 'CS002', '2026-12-25 00:00:00', 6.4),
+(1015, 'CS002', '2026-12-25 06:00:00', 5.4),
+(1016, 'CS002', '2026-12-25 12:00:00', 5.5),
+(1017, 'CS002', '2026-12-25 18:00:00', 6.1),
+(1018, 'CS002', '2026-12-26 00:00:00', 6.5),
+(1019, 'CS002', '2026-12-26 06:00:00', 6.0),
+(1020, 'CS002', '2026-12-26 12:00:00', 5.8),
+(1021, 'CS003', '2026-12-24 06:00:00', 3.4),
+(1022, 'CS003', '2026-12-24 12:00:00', 2.1),
+(1023, 'CS003', '2026-12-24 18:00:00', 3.2),
+(1024, 'CS003', '2026-12-25 00:00:00', 2.4),
+(1025, 'CS003', '2026-12-25 06:00:00', 2.2),
+(1026, 'CS003', '2026-12-25 12:00:00', 2.2),
+(1027, 'CS003', '2026-12-25 18:00:00', 2.4),
+(1028, 'CS003', '2026-12-26 00:00:00', 3.1),
+(1029, 'CS003', '2026-12-26 06:00:00', 2.3),
+(1030, 'CS003', '2026-12-26 12:00:00', 2.8),
+(1031, 'CS104', '2026-12-25 00:00:00', 2.6),
+(1032, 'CS104', '2026-12-25 06:00:00', 2.2),
+(1033, 'CS104', '2026-12-25 12:00:00', 2.5),
+(1034, 'CS104', '2026-12-25 18:00:00', 1.8),
+(1035, 'CS104', '2026-12-26 00:00:00', 1.8),
+(1036, 'CS104', '2026-12-26 06:00:00', 2.0),
+(1037, 'CS104', '2026-12-26 12:00:00', 2.7),
+(1038, 'CS104', '2026-12-26 18:00:00', 2.3),
+(1039, 'CS104', '2026-12-27 00:00:00', 2.1),
+(1040, 'CS104', '2026-12-27 06:00:00', 2.5),
+(1041, 'CS105', '2026-12-25 00:00:00', 9.5),
+(1042, 'CS105', '2026-12-25 06:00:00', 9.3),
+(1043, 'CS105', '2026-12-25 12:00:00', 10.0),
+(1044, 'CS105', '2026-12-25 18:00:00', 9.9),
+(1045, 'CS105', '2026-12-26 00:00:00', 9.2),
+(1046, 'CS105', '2026-12-26 06:00:00', 9.7),
+(1047, 'CS105', '2026-12-26 12:00:00', 9.6),
+(1048, 'CS105', '2026-12-26 18:00:00', 10.1),
+(1049, 'CS105', '2026-12-27 00:00:00', 9.9),
+(1050, 'CS105', '2026-12-27 06:00:00', 9.3),
+(1051, 'CS106', '2026-12-25 00:00:00', 4.3),
+(1052, 'CS106', '2026-12-25 06:00:00', 3.1),
+(1053, 'CS106', '2026-12-25 12:00:00', 3.5),
+(1054, 'CS106', '2026-12-25 18:00:00', 4.0),
+(1055, 'CS106', '2026-12-26 00:00:00', 3.1),
+(1056, 'CS106', '2026-12-26 06:00:00', 3.6),
+(1057, 'CS106', '2026-12-26 12:00:00', 3.0),
+(1058, 'CS106', '2026-12-26 18:00:00', 3.8),
+(1059, 'CS106', '2026-12-27 00:00:00', 4.0),
+(1060, 'CS106', '2026-12-27 06:00:00', 3.7),
+(1061, 'CS107', '2026-12-25 00:00:00', 4.0),
+(1062, 'CS107', '2026-12-25 06:00:00', 3.2),
+(1063, 'CS107', '2026-12-25 12:00:00', 3.8),
+(1064, 'CS107', '2026-12-25 18:00:00', 3.6),
+(1065, 'CS107', '2026-12-26 00:00:00', 3.6),
+(1066, 'CS107', '2026-12-26 06:00:00', 3.4),
+(1067, 'CS107', '2026-12-26 12:00:00', 4.0),
+(1068, 'CS107', '2026-12-26 18:00:00', 4.1),
+(1069, 'CS107', '2026-12-27 00:00:00', 3.5),
+(1070, 'CS107', '2026-12-27 06:00:00', 3.7),
+(1071, 'CS108', '2026-12-25 00:00:00', 0.6),
+(1072, 'CS108', '2026-12-25 06:00:00', 1.5),
+(1073, 'CS108', '2026-12-25 12:00:00', 1.4),
+(1074, 'CS108', '2026-12-25 18:00:00', 1.9),
+(1075, 'CS108', '2026-12-26 00:00:00', 1.7),
+(1076, 'CS108', '2026-12-26 06:00:00', 0.9),
+(1077, 'CS108', '2026-12-26 12:00:00', 1.0),
+(1078, 'CS108', '2026-12-26 18:00:00', 1.4),
+(1079, 'CS108', '2026-12-27 00:00:00', 0.5),
+(1080, 'CS108', '2026-12-27 06:00:00', 1.1),
+(1081, 'CS109', '2026-12-25 00:00:00', 5.9),
+(1082, 'CS109', '2026-12-25 06:00:00', 5.9),
+(1083, 'CS109', '2026-12-25 12:00:00', 5.8),
+(1084, 'CS109', '2026-12-25 18:00:00', 6.8),
+(1085, 'CS109', '2026-12-26 00:00:00', 5.9),
+(1086, 'CS109', '2026-12-26 06:00:00', 6.0),
+(1087, 'CS109', '2026-12-26 12:00:00', 6.2),
+(1088, 'CS109', '2026-12-26 18:00:00', 6.9),
+(1089, 'CS109', '2026-12-27 00:00:00', 9.8),
+(1090, 'CS109', '2026-12-27 06:00:00', 10.4),
+(1091, 'CS110', '2026-12-25 00:00:00', 2.7),
+(1092, 'CS110', '2026-12-25 06:00:00', 3.1),
+(1093, 'CS110', '2026-12-25 12:00:00', 3.0),
+(1094, 'CS110', '2026-12-25 18:00:00', 3.1),
+(1095, 'CS110', '2026-12-26 00:00:00', 2.3),
+(1096, 'CS110', '2026-12-26 06:00:00', 2.5),
+(1097, 'CS110', '2026-12-26 12:00:00', 2.4),
+(1098, 'CS110', '2026-12-26 18:00:00', 3.1),
+(1099, 'CS110', '2026-12-27 00:00:00', 3.2),
+(1100, 'CS110', '2026-12-27 06:00:00', 2.1),
+(1101, 'CS111', '2026-12-25 00:00:00', 2.9),
+(1102, 'CS111', '2026-12-25 06:00:00', 3.0),
+(1103, 'CS111', '2026-12-25 12:00:00', 3.0),
+(1104, 'CS111', '2026-12-25 18:00:00', 3.4),
+(1105, 'CS111', '2026-12-26 00:00:00', 3.5),
+(1106, 'CS111', '2026-12-26 06:00:00', 3.1),
+(1107, 'CS111', '2026-12-26 12:00:00', 2.7),
+(1108, 'CS111', '2026-12-26 18:00:00', 3.3),
+(1109, 'CS111', '2026-12-27 00:00:00', 3.2),
+(1110, 'CS111', '2026-12-27 06:00:00', 3.5),
+(1111, 'CS112', '2026-12-25 00:00:00', 5.1),
+(1112, 'CS112', '2026-12-25 06:00:00', 4.8),
+(1113, 'CS112', '2026-12-25 12:00:00', 4.5),
+(1114, 'CS112', '2026-12-25 18:00:00', 4.7),
+(1115, 'CS112', '2026-12-26 00:00:00', 4.7),
+(1116, 'CS112', '2026-12-26 06:00:00', 3.9),
+(1117, 'CS112', '2026-12-26 12:00:00', 5.1),
+(1118, 'CS112', '2026-12-26 18:00:00', 4.9),
+(1119, 'CS112', '2026-12-27 00:00:00', 5.0),
+(1120, 'CS112', '2026-12-27 06:00:00', 4.9),
+(1121, 'CS113', '2026-12-25 00:00:00', 3.6),
+(1122, 'CS113', '2026-12-25 06:00:00', 3.7),
+(1123, 'CS113', '2026-12-25 12:00:00', 3.2),
+(1124, 'CS113', '2026-12-25 18:00:00', 4.0),
+(1125, 'CS113', '2026-12-26 00:00:00', 3.2),
+(1126, 'CS113', '2026-12-26 06:00:00', 3.2),
+(1127, 'CS113', '2026-12-26 12:00:00', 3.4),
+(1128, 'CS113', '2026-12-26 18:00:00', 3.3),
+(1129, 'CS113', '2026-12-27 00:00:00', 3.6),
+(1130, 'CS113', '2026-12-27 06:00:00', 3.2),
+(1131, 'CS114', '2026-12-25 00:00:00', 4.5),
+(1132, 'CS114', '2026-12-25 06:00:00', 4.7),
+(1133, 'CS114', '2026-12-25 12:00:00', 4.6),
+(1134, 'CS114', '2026-12-25 18:00:00', 5.0),
+(1135, 'CS114', '2026-12-26 00:00:00', 4.5),
+(1136, 'CS114', '2026-12-26 06:00:00', 5.7),
+(1137, 'CS114', '2026-12-26 12:00:00', 5.4),
+(1138, 'CS114', '2026-12-26 18:00:00', 4.7),
+(1139, 'CS114', '2026-12-27 00:00:00', 4.9),
+(1140, 'CS114', '2026-12-27 06:00:00', 5.0),
+(1141, 'CS115', '2026-12-25 00:00:00', 2.8),
+(1142, 'CS115', '2026-12-25 06:00:00', 2.5),
+(1143, 'CS115', '2026-12-25 12:00:00', 3.5),
+(1144, 'CS115', '2026-12-25 18:00:00', 3.7),
+(1145, 'CS115', '2026-12-26 00:00:00', 3.0),
+(1146, 'CS115', '2026-12-26 06:00:00', 3.0),
+(1147, 'CS115', '2026-12-26 12:00:00', 2.4),
+(1148, 'CS115', '2026-12-26 18:00:00', 2.4),
+(1149, 'CS115', '2026-12-27 00:00:00', 2.8),
+(1150, 'CS115', '2026-12-27 06:00:00', 2.7);
+
+INSERT IGNORE INTO inventory (id, batch_id, total, available, reserved, location, cold_store_id, status, threshold) VALUES
+('INV101', 'HB101', 9.0, 5.0, 4.0, 'Bogura Warehouse', NULL, 'Partially Reserved', 2.0),
+('INV102', 'HB102', 10.5, 7.5, 3.0, 'Pabna Warehouse', 'CS104', 'Partially Reserved', 2.0),
+('INV103', 'HB103', 10.0, 10.0, 0, 'Dinajpur Depot', NULL, 'Available', 2.0),
+('INV104', 'HB104', 2.5, 2.5, 0, 'Chapainawabganj Store', 'CS105', 'Available', 2.0),
+('INV105', 'HB105', 2.5, 2.5, 0, 'Jashore Warehouse', NULL, 'Available', 2.0),
+('INV106', 'HB106', 2.0, 2.0, 0, 'Barishal Depot', NULL, 'Available', 2.0),
+('INV107', 'HB108', 6.5, 4.0, 2.5, 'Noakhali Depot', NULL, 'Partially Reserved', 2.0),
+('INV108', 'HB109', 6.0, 6.0, 0, 'Rangpur Warehouse', 'CS106', 'Available', 2.0),
+('INV109', 'HB110', 5.2, 2.7, 2.5, 'Kushtia Warehouse', NULL, 'Partially Reserved', 2.0),
+('INV110', 'HB111', 8.4, 5.4, 3.0, 'Cumilla Depot', 'CS107', 'Partially Reserved', 2.0);
+
+INSERT IGNORE INTO market_orders (id, inventory_id, buyer, district_id, quantity, amount, order_date, delivery_date, payment, status) VALUES
+('ORD101', 'INV101', 'Karwan Bazar Traders', 14, 6.0, 264000, '2026-08-12', '2026-08-16', 'Paid', 'Delivered'),
+('ORD102', 'INV102', 'Khatunganj Wholesale', 10, 7.5, 412500, '2026-04-02', '2026-04-07', 'Paid', 'Delivered'),
+('ORD103', 'INV103', 'Aftab Feed Mills', 19, 12.0, 384000, '2026-07-20', '2026-07-24', 'Paid', 'Delivered'),
+('ORD104', 'INV103', 'Kazi Poultry Feed', 50, 8.0, 256000, '2026-08-03', '2026-08-08', 'Paid', 'Delivered'),
+('ORD105', 'INV104', 'Dhaka Fresh Market', 14, 2.0, 260000, '2026-10-12', '2026-10-14', 'Paid', 'Delivered'),
+('ORD106', 'INV105', 'Jashore Oil Mills', 23, 3.0, 540000, '2026-06-18', '2026-06-21', 'Paid', 'Delivered'),
+('ORD107', 'INV106', 'Barishal Grocers', 4, 1.8, 216000, '2026-05-01', '2026-05-04', 'Paid', 'Delivered'),
+('ORD108', 'INV107', 'Noakhali Soy Foods', 48, 6.0, 402000, '2026-05-15', '2026-05-19', 'Partial', 'Delivered'),
+('ORD109', 'INV108', 'Rangpur Bazar Samity', 56, 4.0, 112000, '2026-03-15', '2026-03-18', 'Paid', 'Delivered'),
+('ORD110', 'INV109', 'Kushtia Dal Mill', 31, 2.5, 325000, '2026-12-20', '2026-12-29', 'Partial', 'In Transit'),
+('ORD111', 'INV110', 'Cumilla Kitchen Market', 13, 3.0, 105000, '2026-12-22', '2026-12-28', 'Unpaid', 'In Transit'),
+('ORD112', 'INV101', 'Sylhet Agri Hub', 62, 4.0, 178000, '2026-12-21', '2026-12-30', 'Paid', 'In Transit'),
+('ORD113', 'INV102', 'Meghna Food Ltd', 43, 3.0, 168000, '2026-12-23', '2027-01-04', 'Unpaid', 'Processing'),
+('ORD114', 'INV107', 'BD Export Corp', 10, 2.5, 172500, '2026-12-24', '2027-01-06', 'Unpaid', 'Pending'),
+('ORD115', 'INV105', 'Rahman Traders', 14, 1.0, 181000, '2026-07-02', '2026-07-06', 'Unpaid', 'Cancelled');
+
+INSERT IGNORE INTO vehicles (id, registration, type, capacity, driver, phone, status) VALUES
+('VEH101', 'DHA-TA-4101', 'Refrigerated Truck', 12.0, 'Sohel Rana', '01733-510101', 'In Transit'),
+('VEH102', 'CUM-NA-4102', 'Cargo Van', 5.0, 'Mizan Sarkar', '01834-510102', 'In Transit'),
+('VEH103', 'BOG-TA-4103', 'Flatbed Truck', 14.0, 'Alamgir Kabir', '01935-510103', 'In Transit'),
+('VEH104', 'RAJ-TA-4104', 'Cargo Van', 6.0, 'Jahangir Alam', '01636-510104', 'Available'),
+('VEH105', 'CTG-TA-4105', 'Refrigerated Truck', 10.0, 'Liton Das', '01537-510105', 'Available'),
+('VEH106', 'DIN-TA-4106', 'Flatbed Truck', 16.0, 'Babul Miah', '01738-510106', 'Available'),
+('VEH107', 'JAS-NA-4107', 'Pickup Truck', 3.0, 'Rubel Hossain', '01839-510107', 'Available'),
+('VEH108', 'BAR-NA-4108', 'Pickup Truck', 2.5, 'Shahidul Islam', '01940-510108', 'Available'),
+('VEH109', 'NOA-TA-4109', 'Cargo Van', 7.0, 'Kamal Uddin', '01641-510109', 'Active'),
+('VEH110', 'RAN-TA-4110', 'Flatbed Truck', 13.0, 'Tofazzal Hossain', '01542-510110', 'Maintenance'),
+('VEH111', 'SYL-TA-4111', 'Refrigerated Truck', 8.0, 'Faisal Ahmed', '01743-510111', 'Available'),
+('VEH112', 'KHU-NA-4112', 'Pickup Truck', 2.0, 'Unassigned', NULL, 'Available');
+
+INSERT IGNORE INTO deliveries (id, order_id, vehicle_id, delivery_date, status) VALUES
+('DEL101', 'ORD101', 'VEH103', '2026-08-16', 'Delivered'),
+('DEL102', 'ORD102', 'VEH105', '2026-04-07', 'Delivered'),
+('DEL103', 'ORD103', 'VEH106', '2026-07-24', 'Delivered'),
+('DEL104', 'ORD104', 'VEH106', '2026-08-08', 'Delivered'),
+('DEL105', 'ORD105', 'VEH104', '2026-10-14', 'Delivered'),
+('DEL106', 'ORD106', 'VEH107', '2026-06-21', 'Delivered'),
+('DEL107', 'ORD107', 'VEH108', '2026-05-04', 'Delivered'),
+('DEL108', 'ORD108', 'VEH109', '2026-05-19', 'Delivered'),
+('DEL109', 'ORD109', 'VEH110', '2026-03-18', 'Delivered'),
+('DEL110', 'ORD110', 'VEH101', '2026-12-29', 'In Transit'),
+('DEL111', 'ORD111', 'VEH102', '2026-12-28', 'In Transit'),
+('DEL112', 'ORD112', 'VEH103', '2026-12-30', 'In Transit');
+
+INSERT IGNORE INTO retail_products (name, crop_id) VALUES
+('Miniket Rice (10kg pack)', 'C101'),
+('Onion (1kg net)', 'C102'),
+('Maize Flour (1kg)', 'C103'),
+('Green Chilli (250g pack)', 'C104'),
+('Sesame Seed (500g pack)', 'C105'),
+('Mung Dal (1kg pack)', 'C106'),
+('Cauliflower (piece)', 'C107'),
+('Soybean (1kg pack)', 'C108'),
+('Sweet Potato (1kg net)', 'C109'),
+('Mashkalai Dal (1kg pack)', 'C110'),
+('Onion (1kg net)', 'C102'),
+('Mustard Oil Seed (1kg)', 'C002');
+
+INSERT IGNORE INTO super_shop_orders (id, shop, retail_product_id, quantity, unit, order_date, delivery_date, status) VALUES
+('SS101', 'Shwapno Superstore', (SELECT id FROM retail_products WHERE name = 'Miniket Rice (10kg pack)' AND crop_id = 'C101'), 420, 'packs', '2026-08-15', '2026-08-20', 'Delivered'),
+('SS102', 'Agora Retail', (SELECT id FROM retail_products WHERE name = 'Onion (1kg net)' AND crop_id = 'C102'), 900, 'packs', '2026-04-05', '2026-04-08', 'Delivered'),
+('SS103', 'Meena Bazar', (SELECT id FROM retail_products WHERE name = 'Maize Flour (1kg)' AND crop_id = 'C103'), 350, 'packs', '2026-07-25', '2026-07-30', 'Delivered'),
+('SS104', 'Unimart', (SELECT id FROM retail_products WHERE name = 'Green Chilli (250g pack)' AND crop_id = 'C104'), 1200, 'packs', '2026-10-11', '2026-10-13', 'Delivered'),
+('SS105', 'Prince Bazar', (SELECT id FROM retail_products WHERE name = 'Sesame Seed (500g pack)' AND crop_id = 'C105'), 260, 'packs', '2026-06-20', '2026-06-25', 'Delivered'),
+('SS106', 'Daily Shopping', (SELECT id FROM retail_products WHERE name = 'Mung Dal (1kg pack)' AND crop_id = 'C106'), 480, 'packs', '2026-05-06', '2026-05-10', 'Delivered'),
+('SS107', 'Shwapno Superstore', (SELECT id FROM retail_products WHERE name = 'Cauliflower (piece)' AND crop_id = 'C107'), 650, 'packs', '2026-12-10', '2026-12-12', 'Delivered'),
+('SS108', 'Agora Retail', (SELECT id FROM retail_products WHERE name = 'Soybean (1kg pack)' AND crop_id = 'C108'), 310, 'packs', '2026-05-20', '2026-05-26', 'Delivered'),
+('SS109', 'Meena Bazar', (SELECT id FROM retail_products WHERE name = 'Sweet Potato (1kg net)' AND crop_id = 'C109'), 540, 'packs', '2026-03-16', '2026-03-19', 'Delivered'),
+('SS110', 'Unimart', (SELECT id FROM retail_products WHERE name = 'Mashkalai Dal (1kg pack)' AND crop_id = 'C110'), 380, 'packs', '2026-12-19', '2026-12-30', 'Processing'),
+('SS111', 'Prince Bazar', (SELECT id FROM retail_products WHERE name = 'Onion (1kg net)' AND crop_id = 'C102'), 700, 'packs', '2026-12-22', '2027-01-03', 'Pending'),
+('SS112', 'Daily Shopping', (SELECT id FROM retail_products WHERE name = 'Mustard Oil Seed (1kg)' AND crop_id = 'C002'), 220, 'packs', '2026-02-10', '2026-02-14', 'Cancelled');
+
+INSERT IGNORE INTO demand_forecasts (id, crop_id, current_demand, predicted_demand, confidence, region) VALUES
+('DF101', 'C101', 760, 810, 84, 'Rajshahi / Rangpur'),
+('DF102', 'C102', 2100, 2450, 88, 'National'),
+('DF103', 'C103', 1450, 1620, 83, 'Gazipur / Dhaka'),
+('DF104', 'C104', 320, 365, 76, 'Dhaka'),
+('DF105', 'C105', 190, 205, 80, 'Jashore / Khulna'),
+('DF106', 'C106', 240, 275, 79, 'Barishal'),
+('DF107', 'C107', 880, 940, 74, 'Cumilla / Dhaka'),
+('DF108', 'C108', 560, 640, 82, 'Chattogram'),
+('DF109', 'C109', 410, 395, 71, 'Rangpur'),
+('DF110', 'C110', 290, 330, 77, 'Khulna');
+
+INSERT IGNORE INTO equipment_bookings (id, equipment, purpose, farmer_id, start_date, end_date, status) VALUES
+('EB101', 'Combine Harvester', 'Harvesting', 'F101', '2026-08-03', '2026-08-06', 'Returned'),
+('EB102', 'Sprayer Machine', 'Pest Control', 'F102', '2026-01-12', '2026-01-13', 'Returned'),
+('EB103', 'Combine Harvester', 'Harvesting', 'F103', '2026-07-10', '2026-07-13', 'Returned'),
+('EB104', 'Drip Irrigation Set', 'Irrigation', 'F104', '2026-07-01', '2026-09-30', 'Returned'),
+('EB105', 'Tractor (MF 240)', 'Tillage', 'F105', '2026-02-24', '2026-02-26', 'Returned'),
+('EB106', 'Sprayer Machine', 'Pest Control', 'F106', '2026-02-20', '2026-02-21', 'Returned'),
+('EB107', 'Tractor (MF 240)', 'Tillage', 'F107', '2026-08-30', '2026-09-01', 'Returned'),
+('EB108', 'Tractor (MF 240)', 'Tillage', 'F108', '2026-01-05', '2026-01-07', 'Returned'),
+('EB109', 'Drip Irrigation Set', 'Irrigation', 'F110', '2026-12-15', '2027-02-15', 'Active'),
+('EB110', 'Sprayer Machine', 'Pest Control', 'F101', '2026-12-26', '2026-12-29', 'Active'),
+('EB111', 'Tractor (MF 240)', 'Tillage', 'F103', '2027-01-04', '2027-01-06', 'Pending'),
+('EB112', 'Combine Harvester', 'Harvesting', 'F105', '2026-06-08', '2026-06-09', 'Cancelled');
+
+INSERT IGNORE INTO consultations (id, farmer_id, expert, topic, consultation_date, status) VALUES
+('CON101', 'F101', 'Dr. Farid Ahmed', 'Aus Rice Weed Control', '2026-05-14', 'Completed'),
+('CON102', 'F102', 'Agr. Nasima Khanom', 'Onion Purple Blotch Treatment', '2026-01-22', 'Completed'),
+('CON103', 'F103', 'Dr. Kamal Hasan', 'Fall Armyworm in Maize', '2026-04-18', 'Completed'),
+('CON104', 'F104', 'Dr. Farid Ahmed', 'Chilli Leaf Curl Virus', '2026-08-09', 'Completed'),
+('CON105', 'F105', 'Agr. Nasima Khanom', 'Sesame Drainage Plan', '2026-04-02', 'Completed'),
+('CON106', 'F106', 'Dr. Kamal Hasan', 'Mung Bean Seed Selection', '2026-01-11', 'Completed'),
+('CON107', 'F107', 'Dr. Farid Ahmed', 'Cauliflower Black Rot', '2026-10-15', 'Completed'),
+('CON108', 'F108', 'Agr. Nasima Khanom', 'Soybean in Saline Soil', '2026-02-05', 'Completed'),
+('CON109', 'F110', 'Dr. Kamal Hasan', 'Black Gram Storage Pests', '2026-12-30', 'Scheduled'),
+('CON110', 'F103', 'Dr. Farid Ahmed', 'Boro Seedbed Preparation', '2027-01-08', 'Scheduled');
+
+INSERT IGNORE INTO iot_devices (id, vehicle_id, active, speed, temperature, humidity, engine, latitude, longitude, delivery_id, last_update) VALUES
+('IOT101', 'VEH101', 1, 48, 4.2, 60, 'On', 23.95, 89.42, 'DEL110', '2026-12-27 09:00:00'),
+('IOT102', 'VEH102', 1, 55, 21.5, 61, 'On', 23.49, 91.02, 'DEL111', '2026-12-27 09:05:00'),
+('IOT103', 'VEH103', 1, 62, 24.8, 62, 'On', 24.31, 90.65, 'DEL112', '2026-12-27 10:10:00'),
+('IOT104', 'VEH104', 0, 0, 22.1, 63, 'Off', 24.37, 88.61, NULL, '2026-12-27 10:15:00'),
+('IOT105', 'VEH105', 0, 0, 22.8, 64, 'Off', 22.34, 91.8, NULL, '2026-12-27 11:20:00'),
+('IOT106', 'VEH106', 0, 0, 23.5, 65, 'Off', 25.62, 88.65, NULL, '2026-12-27 11:25:00'),
+('IOT107', 'VEH107', 0, 0, 24.2, 66, 'Off', 23.17, 89.2, NULL, '2026-12-27 12:30:00'),
+('IOT108', 'VEH108', 0, 0, 24.9, 67, 'Off', 22.71, 90.36, NULL, '2026-12-27 12:35:00'),
+('IOT109', 'VEH109', 0, 0, 25.6, 68, 'Off', 22.88, 91.09, NULL, '2026-12-27 13:40:00'),
+('IOT110', 'VEH110', 0, 0, 26.3, 69, 'Off', 25.74, 89.26, NULL, '2026-12-27 13:45:00'),
+('IOT111', 'VEH111', 0, 0, 27.0, 70, 'Off', 24.89, 91.86, NULL, '2026-12-27 14:50:00');
+
+INSERT IGNORE INTO iot_event_logs (id, device_id, event_time, event_type, message, level) VALUES
+(1001, 'IOT101', '2026-12-27 09:00:00', 'Speed', 'Vehicle travelling at 48 km/h.', 'success'),
+(1002, 'IOT101', '2026-12-27 06:00:00', 'Departure', 'Vehicle left the warehouse for DEL110.', 'info'),
+(1003, 'IOT102', '2026-12-27 09:05:00', 'Speed', 'Vehicle travelling at 55 km/h.', 'success'),
+(1004, 'IOT102', '2026-12-27 06:10:00', 'Departure', 'Vehicle left the warehouse for DEL111.', 'info'),
+(1005, 'IOT103', '2026-12-27 10:10:00', 'Speed', 'Vehicle travelling at 62 km/h.', 'success'),
+(1006, 'IOT103', '2026-12-27 06:20:00', 'Departure', 'Vehicle left the warehouse for DEL112.', 'info'),
+(1007, 'IOT104', '2026-12-27 10:15:00', 'Vehicle Ready', 'Vehicle is parked and ready.', 'success'),
+(1008, 'IOT105', '2026-12-27 11:20:00', 'Vehicle Ready', 'Vehicle is parked and ready.', 'success'),
+(1009, 'IOT106', '2026-12-27 11:25:00', 'Vehicle Ready', 'Vehicle is parked and ready.', 'success'),
+(1010, 'IOT107', '2026-12-27 12:30:00', 'Vehicle Ready', 'Vehicle is parked and ready.', 'success'),
+(1011, 'IOT108', '2026-12-27 12:35:00', 'Vehicle Ready', 'Vehicle is parked and ready.', 'success'),
+(1012, 'IOT109', '2026-12-27 13:40:00', 'Vehicle Ready', 'Vehicle is parked and ready.', 'success'),
+(1013, 'IOT110', '2026-12-27 13:45:00', 'Maintenance', 'Vehicle is in the workshop.', 'warning'),
+(1014, 'IOT111', '2026-12-27 14:50:00', 'Vehicle Ready', 'Vehicle is parked and ready.', 'success');
+
+INSERT IGNORE INTO notifications (id, title, message, type, is_read, link, created_at) VALUES
+('NOT101', 'Batch Waiting for Quality Check', 'HB112 Green Chilli (3.6 ton) is awaiting quality check.', 'harvest', 0, 'batch_details.php?id=HB112', '2026-12-18 10:15:00'),
+('NOT102', 'Batch Rejected', 'HB107 Cauliflower was rejected with Grade C.', 'quality', 1, 'quality_checks.php?batch=HB107', '2026-11-26 15:40:00'),
+('NOT103', 'Delivery In Transit', 'DEL110 for Kushtia Dal Mill has left the warehouse.', 'delivery', 0, 'delivery_details.php?id=DEL110', '2026-12-27 06:00:00'),
+('NOT104', 'Delivery In Transit', 'DEL111 for Cumilla Kitchen Market has left the warehouse.', 'delivery', 0, 'delivery_details.php?id=DEL111', '2026-12-27 06:10:00'),
+('NOT105', 'New Market Order', 'ORD113 from Meghna Food Ltd for 3 ton Onion.', 'order', 0, 'market_order_details.php?id=ORD113', '2026-12-23 11:20:00'),
+('NOT106', 'New Market Order', 'ORD114 from BD Export Corp for 2.5 ton Soybean.', 'order', 0, 'market_order_details.php?id=ORD114', '2026-12-24 09:05:00'),
+('NOT107', 'Consultation Scheduled', 'Dr. Kamal Hasan will advise Aminul Haque on 30 December.', 'consultation', 1, 'consultation_details.php?id=CON109', '2026-12-20 12:00:00'),
+('NOT108', 'Equipment Booking', 'Sprayer Machine is booked for Abdul Mannan until 29 December.', 'equipment', 1, 'equipment_details.php?id=EB110', '2026-12-26 08:30:00');
+
+INSERT IGNORE INTO price_trends (crop_id, price_date, price, unit) VALUES
+('C002', '2026-06-01', 96.60, '৳/kg'),
+('C002', '2026-07-01', 93.60, '৳/kg'),
+('C002', '2026-08-01', 89.20, '৳/kg'),
+('C002', '2026-09-01', 94.90, '৳/kg'),
+('C002', '2026-10-01', 96.20, '৳/kg'),
+('C002', '2026-11-01', 93.00, '৳/kg'),
+('C002', '2026-12-01', 94.40, '৳/kg'),
+('C101', '2026-06-01', 41.90, '৳/kg'),
+('C101', '2026-07-01', 42.50, '৳/kg'),
+('C101', '2026-08-01', 45.40, '৳/kg'),
+('C101', '2026-09-01', 47.80, '৳/kg'),
+('C101', '2026-10-01', 49.40, '৳/kg'),
+('C101', '2026-11-01', 48.50, '৳/kg'),
+('C101', '2026-12-01', 48.20, '৳/kg'),
+('C102', '2026-06-01', 56.30, '৳/kg'),
+('C102', '2026-07-01', 58.70, '৳/kg'),
+('C102', '2026-08-01', 59.50, '৳/kg'),
+('C102', '2026-09-01', 62.10, '৳/kg'),
+('C102', '2026-10-01', 61.40, '৳/kg'),
+('C102', '2026-11-01', 60.00, '৳/kg'),
+('C102', '2026-12-01', 62.80, '৳/kg'),
+('C103', '2026-06-01', 33.10, '৳/kg'),
+('C103', '2026-07-01', 34.80, '৳/kg'),
+('C103', '2026-08-01', 36.50, '৳/kg'),
+('C103', '2026-09-01', 38.20, '৳/kg'),
+('C103', '2026-10-01', 39.70, '৳/kg'),
+('C103', '2026-11-01', 38.80, '৳/kg'),
+('C103', '2026-12-01', 39.30, '৳/kg'),
+('C104', '2026-06-01', 127.10, '৳/kg'),
+('C104', '2026-07-01', 121.20, '৳/kg'),
+('C104', '2026-08-01', 115.50, '৳/kg'),
+('C104', '2026-09-01', 113.60, '৳/kg'),
+('C104', '2026-10-01', 111.40, '৳/kg'),
+('C104', '2026-11-01', 115.10, '৳/kg'),
+('C104', '2026-12-01', 122.60, '৳/kg'),
+('C105', '2026-06-01', 178.60, '৳/kg'),
+('C105', '2026-07-01', 189.80, '৳/kg'),
+('C105', '2026-08-01', 202.80, '৳/kg'),
+('C105', '2026-09-01', 215.90, '৳/kg'),
+('C105', '2026-10-01', 214.60, '৳/kg'),
+('C105', '2026-11-01', 209.50, '৳/kg'),
+('C105', '2026-12-01', 204.80, '৳/kg'),
+('C106', '2026-06-01', 117.80, '৳/kg'),
+('C106', '2026-07-01', 114.80, '৳/kg'),
+('C106', '2026-08-01', 117.70, '৳/kg'),
+('C106', '2026-09-01', 124.50, '৳/kg'),
+('C106', '2026-10-01', 130.80, '৳/kg'),
+('C106', '2026-11-01', 131.80, '৳/kg'),
+('C106', '2026-12-01', 135.60, '৳/kg'),
+('C108', '2026-06-01', 69.00, '৳/kg'),
+('C108', '2026-07-01', 66.30, '৳/kg'),
+('C108', '2026-08-01', 68.20, '৳/kg'),
+('C108', '2026-09-01', 72.30, '৳/kg'),
+('C108', '2026-10-01', 75.40, '৳/kg'),
+('C108', '2026-11-01', 78.40, '৳/kg'),
+('C108', '2026-12-01', 79.00, '৳/kg');
+
+-- Sample buyers. '!' is not a password hash, so nobody can log in to these accounts.
+INSERT IGNORE INTO users (full_name, email, phone, location, password, role) VALUES
+('Tahmid Rahman', 'tahmid.buyer@example.com', '01750-620001', 'Dhaka', '!', 'User'),
+('Nusrat Jahan', 'nusrat.buyer@example.com', '01751-620002', 'Dhaka', '!', 'User'),
+('Arif Hossain', 'arif.buyer@example.com', '01752-620003', 'Chattogram', '!', 'User'),
+('Sadia Islam', 'sadia.buyer@example.com', '01753-620004', 'Sylhet', '!', 'User'),
+('Rakib Hasan', 'rakib.buyer@example.com', '01754-620005', 'Rajshahi', '!', 'User'),
+('Maliha Chowdhury', 'maliha.buyer@example.com', '01755-620006', 'Dhaka', '!', 'User'),
+('Sabbir Ahmed', 'sabbir.buyer@example.com', '01756-620007', 'Khulna', '!', 'User'),
+('Tasnim Akter', 'tasnim.buyer@example.com', '01757-620008', 'Cumilla', '!', 'User'),
+('Fahim Shahriar', 'fahim.buyer@example.com', '01758-620009', 'Gazipur', '!', 'User'),
+('Rumana Afroz', 'rumana.buyer@example.com', '01759-620010', 'Barishal', '!', 'User'),
+('Zahid Karim', 'zahid.buyer@example.com', '01760-620011', 'Bogura', '!', 'User'),
+('Lamia Haque', 'lamia.buyer@example.com', '01761-620012', 'Dhaka', '!', 'User'),
+('Shakil Mahmud', 'shakil.buyer@example.com', '01762-620013', 'Rangpur', '!', 'User'),
+('Afsana Mim', 'afsana.buyer@example.com', '01763-620014', 'Mymensingh', '!', 'User'),
+('Rezaul Karim', 'rezaul.buyer@example.com', '01764-620015', 'Narayanganj', '!', 'User');
+
+INSERT IGNORE INTO product_orders (id, user_id, name, phone, district_id, address, total, status, created_at) VALUES
+('PO101', (SELECT id FROM users WHERE email = 'tahmid.buyer@example.com'), 'Tahmid Rahman', '01750-620001', 14, 'House 12, Dhanmondi', 945, 'Delivered', '2026-12-08 09:15:00'),
+('PO102', (SELECT id FROM users WHERE email = 'nusrat.buyer@example.com'), 'Nusrat Jahan', '01751-620002', 14, 'Road 5, Mirpur 10', 565, 'Delivered', '2026-12-09 10:15:00'),
+('PO103', (SELECT id FROM users WHERE email = 'arif.buyer@example.com'), 'Arif Hossain', '01752-620003', 10, 'GEC Circle', 348, 'Delivered', '2026-12-10 11:15:00'),
+('PO104', (SELECT id FROM users WHERE email = 'sadia.buyer@example.com'), 'Sadia Islam', '01753-620004', 62, 'Zindabazar', 1574, 'Delivered', '2026-12-11 12:15:00'),
+('PO105', (SELECT id FROM users WHERE email = 'rakib.buyer@example.com'), 'Rakib Hasan', '01754-620005', 54, 'Shaheb Bazar', 3356, 'Delivered', '2026-12-12 13:15:00'),
+('PO106', (SELECT id FROM users WHERE email = 'maliha.buyer@example.com'), 'Maliha Chowdhury', '01755-620006', 14, 'Sector 7, Uttara', 1120, 'Delivered', '2026-12-13 14:15:00'),
+('PO107', (SELECT id FROM users WHERE email = 'sabbir.buyer@example.com'), 'Sabbir Ahmed', '01756-620007', 28, 'Sonadanga', 3254, 'Cancelled', '2026-12-14 15:15:00'),
+('PO108', (SELECT id FROM users WHERE email = 'tasnim.buyer@example.com'), 'Tasnim Akter', '01757-620008', 13, 'Kandirpar', 735, 'Delivered', '2026-12-15 16:15:00'),
+('PO109', (SELECT id FROM users WHERE email = 'fahim.buyer@example.com'), 'Fahim Shahriar', '01758-620009', 19, 'Board Bazar', 5535, 'Delivered', '2026-12-16 09:15:00'),
+('PO110', (SELECT id FROM users WHERE email = 'rumana.buyer@example.com'), 'Rumana Afroz', '01759-620010', 4, 'Nathullabad', 2680, 'Delivered', '2026-12-17 10:15:00'),
+('PO111', (SELECT id FROM users WHERE email = 'zahid.buyer@example.com'), 'Zahid Karim', '01760-620011', 6, 'Satmatha', 405, 'Delivered', '2026-12-18 11:15:00'),
+('PO112', (SELECT id FROM users WHERE email = 'lamia.buyer@example.com'), 'Lamia Haque', '01761-620012', 14, 'Banani Road 11', 565, 'Confirmed', '2026-12-19 12:15:00'),
+('PO113', (SELECT id FROM users WHERE email = 'shakil.buyer@example.com'), 'Shakil Mahmud', '01762-620013', 56, 'Jahaj Company More', 798, 'Confirmed', '2026-12-20 13:15:00'),
+('PO114', (SELECT id FROM users WHERE email = 'afsana.buyer@example.com'), 'Afsana Mim', '01763-620014', 40, 'Ganginar Par', 1294, 'New', '2026-12-21 14:15:00'),
+('PO115', (SELECT id FROM users WHERE email = 'rezaul.buyer@example.com'), 'Rezaul Karim', '01764-620015', 43, 'Chashara', 3356, 'New', '2026-12-22 15:15:00');
+
+INSERT IGNORE INTO product_order_items (id, order_id, product_id, title, unit_type, unit_price, quantity) VALUES
+(1001, 'PO101', 'PRD001', 'Rajshahi Thai Guava (Peyara)', 'kg', 90, 2),
+(1002, 'PO101', 'PRD007', 'Munshiganj Diamond Potatoes', 'kg', 45, 5),
+(1003, 'PO101', 'PRD016', 'Pabna Fresh Paneer', 'kg', 540, 1),
+(1004, 'PO102', 'PRD005', 'Bogura Red Tomatoes', 'kg', 85, 5),
+(1005, 'PO102', 'PRD011', 'Bogura Green Chillies', 'kg', 140, 1),
+(1006, 'PO103', 'PRD009', 'Naogaon Miniket Parboiled Rice', 'kg', 78, 1),
+(1007, 'PO103', 'PRD001', 'Rajshahi Thai Guava (Peyara)', 'kg', 90, 3),
+(1008, 'PO104', 'PRD022', 'Kushtia Red Lentils (Moshur Dal)', 'kg', 148, 3),
+(1009, 'PO104', 'PRD005', 'Bogura Red Tomatoes', 'kg', 85, 10),
+(1010, 'PO104', 'PRD011', 'Bogura Green Chillies', 'kg', 140, 2),
+(1011, 'PO105', 'PRD004', 'Tangail Cold-Pressed Mustard Oil', 'liter', 320, 10),
+(1012, 'PO105', 'PRD009', 'Naogaon Miniket Parboiled Rice', 'kg', 78, 2),
+(1013, 'PO106', 'PRD008', 'Sylhet Kamala Oranges', 'kg', 190, 2),
+(1014, 'PO106', 'PRD022', 'Kushtia Red Lentils (Moshur Dal)', 'kg', 148, 5),
+(1015, 'PO107', 'PRD016', 'Pabna Fresh Paneer', 'kg', 540, 5),
+(1016, 'PO107', 'PRD004', 'Tangail Cold-Pressed Mustard Oil', 'liter', 320, 1),
+(1017, 'PO107', 'PRD009', 'Naogaon Miniket Parboiled Rice', 'kg', 78, 3),
+(1018, 'PO108', 'PRD002', 'Dinajpur Chinigura Aromatic Rice', 'kg', 165, 1),
+(1019, 'PO108', 'PRD008', 'Sylhet Kamala Oranges', 'kg', 190, 3),
+(1020, 'PO109', 'PRD007', 'Munshiganj Diamond Potatoes', 'kg', 45, 3),
+(1021, 'PO109', 'PRD016', 'Pabna Fresh Paneer', 'kg', 540, 10),
+(1022, 'PO110', 'PRD011', 'Bogura Green Chillies', 'kg', 140, 10),
+(1023, 'PO110', 'PRD002', 'Dinajpur Chinigura Aromatic Rice', 'kg', 165, 2),
+(1024, 'PO110', 'PRD008', 'Sylhet Kamala Oranges', 'kg', 190, 5),
+(1025, 'PO111', 'PRD001', 'Rajshahi Thai Guava (Peyara)', 'kg', 90, 2),
+(1026, 'PO111', 'PRD007', 'Munshiganj Diamond Potatoes', 'kg', 45, 5),
+(1027, 'PO112', 'PRD005', 'Bogura Red Tomatoes', 'kg', 85, 5),
+(1028, 'PO112', 'PRD011', 'Bogura Green Chillies', 'kg', 140, 1),
+(1029, 'PO113', 'PRD009', 'Naogaon Miniket Parboiled Rice', 'kg', 78, 1),
+(1030, 'PO113', 'PRD001', 'Rajshahi Thai Guava (Peyara)', 'kg', 90, 3),
+(1031, 'PO113', 'PRD007', 'Munshiganj Diamond Potatoes', 'kg', 45, 10),
+(1032, 'PO114', 'PRD022', 'Kushtia Red Lentils (Moshur Dal)', 'kg', 148, 3),
+(1033, 'PO114', 'PRD005', 'Bogura Red Tomatoes', 'kg', 85, 10),
+(1034, 'PO115', 'PRD004', 'Tangail Cold-Pressed Mustard Oil', 'liter', 320, 10),
+(1035, 'PO115', 'PRD009', 'Naogaon Miniket Parboiled Rice', 'kg', 78, 2);
+
+/* =========================================================
    LINK RECORDS TO THEIR DISTRICT
    Only fills empty links, so choices made in the app are kept.
 ========================================================= */
@@ -2421,6 +2960,111 @@ SELECT
           AND p.quantity_available > 0) AS products_on_sale,
     (SELECT COUNT(*) FROM cold_stores c WHERE c.district_id = d.id) AS cold_stores
 FROM districts d;
+
+/* =========================================================
+   VIEW: farmers without private data (hides phone, email and NID,
+   and leaves out inactive farmers)
+========================================================= */
+
+CREATE OR REPLACE VIEW farmer_directory AS
+SELECT f.id, f.name, d.name AS district, d.division, f.land, f.joined,
+       (SELECT COUNT(*) FROM crops c WHERE c.farmer_id = f.id) AS crops_grown
+FROM farmers f
+LEFT JOIN districts d ON d.id = f.district_id
+WHERE f.status = 'active';
+
+
+/* =========================================================
+   VIEW: one line per market order, from the farm to the delivery
+========================================================= */
+
+CREATE OR REPLACE VIEW order_overview AS
+SELECT mo.id AS order_id, mo.order_date, mo.buyer, d.name AS district,
+       c.name AS crop, f.name AS farmer, mo.quantity, mo.amount,
+       mo.payment, mo.status, v.registration AS vehicle, de.delivery_date
+FROM market_orders mo
+INNER JOIN inventory i ON i.id = mo.inventory_id
+INNER JOIN harvest_batches hb ON hb.id = i.batch_id
+INNER JOIN crops c ON c.id = hb.crop_id
+INNER JOIN farmers f ON f.id = c.farmer_id
+LEFT JOIN districts d ON d.id = mo.district_id
+LEFT JOIN deliveries de ON de.order_id = mo.id
+LEFT JOIN vehicles v ON v.id = de.vehicle_id;
+
+
+/* =========================================================
+   TRIGGERS
+   Two BEFORE triggers refuse bad data with SIGNAL.
+   Three AFTER triggers update or log in another table.
+========================================================= */
+
+DELIMITER $$
+
+-- 1. Refuses an order for more stock than is available.
+CREATE TRIGGER trg_market_order_before_insert
+BEFORE INSERT ON market_orders FOR EACH ROW
+BEGIN
+    DECLARE stock_left DECIMAL(10,2);
+    SELECT available INTO stock_left FROM inventory WHERE id = NEW.inventory_id;
+    IF NEW.status <> 'Cancelled' AND NEW.quantity > stock_left THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Order quantity is more than the available stock.';
+    END IF;
+END$$
+
+-- 2. Refuses a quality check dated before the harvest.
+CREATE TRIGGER trg_quality_check_before_insert
+BEFORE INSERT ON quality_checks FOR EACH ROW
+BEGIN
+    DECLARE harvested DATE;
+    SELECT harvest_date INTO harvested FROM harvest_batches WHERE id = NEW.batch_id;
+    IF NEW.inspection_date < harvested THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Inspection date is earlier than the harvest date.';
+    END IF;
+END$$
+
+-- 3. Copies the result of a quality check to its harvest batch.
+CREATE TRIGGER trg_quality_check_after_insert
+AFTER INSERT ON quality_checks FOR EACH ROW
+BEGIN
+    UPDATE harvest_batches
+    SET qc_status = NEW.result,
+        inventory_status = IF(NEW.result = 'Approved', 'In Inventory', 'Rejected')
+    WHERE id = NEW.batch_id;
+END$$
+
+-- 4. Logs every status change of a market order.
+CREATE TRIGGER trg_market_order_after_update
+AFTER UPDATE ON market_orders FOR EACH ROW
+BEGIN
+    IF NEW.status <> OLD.status THEN
+        INSERT INTO market_order_log (order_id, old_status, new_status, changed_by)
+        VALUES (NEW.id, OLD.status, NEW.status, USER());
+    END IF;
+END$$
+
+-- 5. Adds a notification when a cold store is outside its temperature range.
+--    One unread notification per store is enough.
+CREATE TRIGGER trg_cold_reading_after_insert
+AFTER INSERT ON cold_readings FOR EACH ROW
+BEGIN
+    DECLARE store_name VARCHAR(120);
+    DECLARE lowest, highest DECIMAL(4,1);
+    DECLARE page VARCHAR(255);
+    SET page = CONCAT('cold_store_details.php?id=', NEW.cold_store_id);
+    SELECT name, min_temp_c, max_temp_c INTO store_name, lowest, highest
+    FROM cold_stores WHERE id = NEW.cold_store_id;
+    IF (NEW.temperature_c < lowest OR NEW.temperature_c > highest)
+       AND NOT EXISTS (SELECT 1 FROM notifications WHERE link = page COLLATE utf8mb4_unicode_ci AND is_read = 0) THEN
+        INSERT INTO notifications (id, title, message, type, link)
+        SELECT CONCAT('NOT', LPAD(COALESCE(MAX(CAST(SUBSTRING(id, 4) AS UNSIGNED)), 0) + 1, 3, '0')),
+               'Cold Store Temperature Alert',
+               CONCAT(store_name, ' is at ', NEW.temperature_c, ' C. The safe range is ', lowest, ' to ', highest, ' C.'),
+               'inventory', page
+        FROM notifications;
+    END IF;
+END$$
+
+DELIMITER ;
 
 /* =========================================================
    COURSE PRACTICE

@@ -32,8 +32,8 @@ function superShopSelectSql()
         SELECT
             sso.id,
             sso.shop,
-            sso.product,
-            sso.crop_id,
+            rp.name AS product,
+            rp.crop_id,
             c.name AS crop,
             sso.quantity,
             sso.unit,
@@ -41,7 +41,8 @@ function superShopSelectSql()
             sso.delivery_date,
             sso.status
         FROM super_shop_orders sso
-        INNER JOIN crops c ON c.id = sso.crop_id
+        INNER JOIN retail_products rp ON rp.id = sso.retail_product_id
+        INNER JOIN crops c ON c.id = rp.crop_id
     ";
 }
 
@@ -112,12 +113,18 @@ function saveSuperShopOrder(array $data)
     global $pdo;
 
     try {
+        // Each pack is stored once in retail_products, together with its crop.
+        $pdo->prepare('INSERT IGNORE INTO retail_products (name, crop_id) VALUES (?, ?)')
+            ->execute([$data['product'], $data['crop_id']]);
+        $find = $pdo->prepare('SELECT id FROM retail_products WHERE name = ? AND crop_id = ?');
+        $find->execute([$data['product'], $data['crop_id']]);
+
         $pdo->prepare(
             "INSERT INTO super_shop_orders
-                (id, shop, product, crop_id, quantity, unit, order_date, delivery_date, status)
-             VALUES (?, ?, ?, ?, ?, 'packs', ?, ?, 'Pending')"
+                (id, shop, retail_product_id, quantity, unit, order_date, delivery_date, status)
+             VALUES (?, ?, ?, ?, 'packs', ?, ?, 'Pending')"
         )->execute([
-            nextSuperShopId(), $data['shop'], $data['product'], $data['crop_id'],
+            nextSuperShopId(), $data['shop'], $find->fetchColumn(),
             $data['quantity'], $data['order_date'], $data['delivery_date'],
         ]);
 
